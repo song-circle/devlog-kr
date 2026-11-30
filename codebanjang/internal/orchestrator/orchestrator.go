@@ -293,15 +293,30 @@ func (o *Orchestrator) FollowUp(ctx context.Context, cfg Config, id string, wt *
 		return nil, err
 	}
 	status, reason := store.ReqDone, ""
-	_, err = r.runTask(ctx, taskID, "dev", cfg.DevModel, followUpPrompt(cfg.Request, previous, answer, r.changedFiles()),
+	res, err := r.runTask(ctx, taskID, "dev", cfg.DevModel, followUpPrompt(cfg.Request, previous, answer, r.changedFiles()),
 		devSystemPrompt(cfg.Checks, cfg.Protect), "")
 	if err != nil {
 		status, reason = store.ReqFailed, "follow-up: "+err.Error()
+	} else if isQuestion(res.Text) {
+		st.SetTaskStatus(taskID, store.Completed, "")
+		status, reason = r.asked(res.Text)
 	} else {
 		st.SetTaskStatus(taskID, store.Completed, "")
 		status, reason = r.verifyAndFix(ctx, seq+1)
 	}
 	return r.finish(ctx, status, reason)
+}
+
+// asked ends a request whose developer stopped to ask the user: no checks,
+// no fix rounds, nothing committed. It shows as NO_CHANGE (the screen asks
+// for an answer and the follow-up continues in the same work folder).
+func (r *run) asked(answer string) (string, string) {
+	r.o.log("system", "the developer stopped to ask; waiting for an answer")
+	reason := "AI가 질문하고 멈췄습니다. AI의 마지막 답: " + oneLine(answer, 600)
+	if changed := r.changedFiles(); len(changed) > 0 {
+		reason += " (작업 폴더에 남은 변경: " + strings.Join(changed, ", ") + ")"
+	}
+	return store.ReqNoChange, reason
 }
 
 // changedFiles lists what the request has changed so far (committed or not).
@@ -336,6 +351,10 @@ func (r *run) execute(ctx context.Context) (string, string) {
 		res, err := r.runTask(ctx, taskID, "dev", r.cfg.DevModel, devPrompt(r.cfg.Request, p, i, reports), devSystemPrompt(r.cfg.Checks, r.cfg.Protect), "")
 		if err != nil {
 			return store.ReqFailed, fmt.Sprintf("task %d: %v", i+1, err)
+		}
+		if isQuestion(res.Text) {
+			r.o.Store.SetTaskStatus(taskID, store.Completed, "")
+			return r.asked(res.Text)
 		}
 		reports = append(reports, res.Text)
 		r.o.Store.SetTaskStatus(taskID, store.Completed, "")
@@ -383,11 +402,15 @@ func (r *run) verifyAndFix(ctx context.Context, seq int) (string, string) {
 			return store.ReqFailed, err.Error()
 		}
 		r.o.Store.SetTaskStatus(taskID, store.Revision, "checks failed")
-		if _, err := r.runTask(ctx, taskID, "dev", r.cfg.DevModel, fixPrompt(r.cfg.Request, round+1, failures),
-			devSystemPrompt(r.cfg.Checks, r.cfg.Protect), ""); err != nil {
+		res, err := r.runTask(ctx, taskID, "dev", r.cfg.DevModel, fixPrompt(r.cfg.Request, round+1, failures),
+			devSystemPrompt(r.cfg.Checks, r.cfg.Protect), "")
+		if err != nil {
 			return store.ReqFailed, fmt.Sprintf("fix %d: %v", round+1, err)
 		}
 		r.o.Store.SetTaskStatus(taskID, store.Completed, "")
+		if isQuestion(res.Text) {
+			return r.asked(res.Text)
+		}
 	}
 }
 

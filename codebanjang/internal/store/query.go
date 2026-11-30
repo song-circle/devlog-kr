@@ -14,7 +14,7 @@ const (
 	ReqApproved  = "APPROVED"  // merged into the user's branch
 	ReqDiscarded = "DISCARDED" // worktree and branch removed
 	ReqDev       = "DEV"       // pushed to the shared development branch
-	ReqNoChange  = "NO_CHANGE" // a code request ended without changing any file
+	ReqNoChange  = "NO_CHANGE" // a code request ended without changing any file, or its developer stopped to ask
 )
 
 // RequestRow is a request with its totals, for lists.

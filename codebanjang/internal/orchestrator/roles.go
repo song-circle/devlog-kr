@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -41,8 +42,23 @@ func teamRules(checks, protect []string) string {
 		b.WriteString(strings.Join(protect, ", "))
 		b.WriteString("\n")
 	}
+	b.WriteString("- " + keepRequestRule + "\n")
 	return b.String()
 }
+
+// keepRequestRule stops a developer from changing what was asked to get the
+// checks to pass (bug 020: asked for a struct field, protected tests made it
+// fail to compile, the fix round dropped the field for a function and the
+// request looked done).
+const keepRequestRule = "요청의 요구사항(이름, 구조, 동작)을 검사나 고칠 수 없는 파일에 맞추려고 바꾸거나 빼지 않는다. " +
+	"요구사항과 검사·고칠 수 없는 파일을 함께 만족시킬 수 없으면, 이번에 바꾼 파일을 원래대로 되돌리고 " +
+	"마지막 답의 첫 줄을 '질문:'으로 시작해서 무엇이 충돌하는지와 선택지를 사용자에게 묻는다. 시스템은 그 답을 받을 때까지 멈춘다."
+
+// questionPrefix marks a developer's final answer that stops to ask.
+var questionPrefix = regexp.MustCompile(`^[\s*#>_]*질문\s*[:：]`)
+
+// isQuestion reports whether a developer ended by asking the user.
+func isQuestion(answer string) bool { return questionPrefix.MatchString(answer) }
 
 func pmSystemPrompt(checks, protect []string) string {
 	return "너는 소프트웨어 팀의 PM이다. 사용자 요청을 분석해서 개발자가 순서대로 수행할 작업 목록을 만든다. " +
@@ -139,7 +155,8 @@ func (rv *review) failures() string {
 
 func fixPrompt(request string, round int, failures string) string {
 	return fmt.Sprintf("사용자 요청:\n%s\n\n작업을 모두 마쳤지만 검증에서 문제가 나왔다(수정 %d회차). "+
-		"아래 내용을 보고 원인을 찾아 코드를 고쳐라. 검사나 테스트를 고쳐서 통과시키지 말고 기능을 고친다.\n\n%s", request, round, failures)
+		"아래 내용을 보고 원인을 찾아 코드를 고쳐라. 검사나 테스트를 고쳐서 통과시키지 말고 기능을 고친다. "+
+		"요청의 요구사항을 바꿔서 통과시키지도 않는다. 요구사항을 지키면서 통과시킬 방법이 없으면, 바꾼 것을 되돌리고 첫 줄을 '질문:'으로 시작해서 묻는다.\n\n%s", request, round, failures)
 }
 
 func oneLine(s string, max int) string {
@@ -239,6 +256,6 @@ func followUpPrompt(request, previous, answer string, changed []string) string {
 	}
 	fmt.Fprintf(&b, "사용자의 답(이번 지시):\n%s\n\n", answer)
 	b.WriteString("사용자의 답에 따라 작업을 이어서 한다. 답이 질문에 대한 선택이면 그 선택대로 진행한다. " +
-		"끝나면 무엇을 바꿨는지 한국어로 두세 문장으로 보고한다. 또 확인이 필요하면 파일을 바꾸지 말고 질문만 남긴다.")
+		"끝나면 무엇을 바꿨는지 한국어로 두세 문장으로 보고한다. 또 확인이 필요하면 파일을 바꾸지 말고, 첫 줄을 '질문:'으로 시작해서 질문만 남긴다.")
 	return b.String()
 }

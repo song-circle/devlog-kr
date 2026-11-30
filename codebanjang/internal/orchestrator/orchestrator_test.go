@@ -23,6 +23,7 @@ type fakeEngine struct {
 	dev     []func(dir string) // one per developer call, in order
 	reviews []review           // one per review call; approve when exhausted
 	rules   []ProposedRule     // answer to a rule proposal
+	devText []string           // final answer per developer call; "did it" when missing
 	devN    int
 	revN    int
 }
@@ -55,8 +56,11 @@ func (f *fakeEngine) Run(ctx context.Context, s engine.Spec, on func(engine.Even
 		f.t.Fatalf("unexpected developer call %d", f.devN)
 	}
 	f.dev[f.devN](s.Dir)
-	f.devN++
 	res.Text = "did it"
+	if f.devN < len(f.devText) && f.devText[f.devN] != "" {
+		res.Text = f.devText[f.devN]
+	}
+	f.devN++
 	return res, nil
 }
 
@@ -546,5 +550,74 @@ func TestSecretsExplainedToEmployees(t *testing.T) {
 	}
 	if s := fe.calls[0].SystemPrompt; !strings.Contains(s, "비밀 파일(.env, .env.*") || !strings.Contains(s, "단정하지 말고") {
 		t.Errorf("system prompt does not explain hidden secrets:\n%s", s)
+	}
+}
+
+
+func TestIsQuestion(t *testing.T) {
+	for text, want := range map[string]bool{
+		"질문: 필드를 추가하면 테스트가 깨집니다": true, "**질문:** 어떻게 할까요?": true, "  질문 : 1번?": true, "## 질문：골라 주세요": true,
+		"필드를 추가했습니다. 질문: 없음": false, "질문이 있습니다": false, "did it": false,
+	} {
+		if got := isQuestion(text); got != want {
+			t.Errorf("isQuestion(%q) = %v, want %v", text, got, want)
+		}
+	}
+}
+
+// A developer that ends with "질문:" stops the request (bug 020): no fix
+// round that could change the request to get the checks to pass, nothing
+// committed, NO_CHANGE so the screen asks for an answer.
+func TestDeveloperQuestionStops(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		dev     []func(string)
+		text    []string
+		checks  int
+		devRuns int
+	}{
+		{"first run asks", []func(string){func(d string) {}}, []string{"질문: 필드를 추가하면 테스트가 컴파일되지 않습니다. 1) 테스트 수정 허용 2) 보류"}, 0, 1},
+		{"fix round asks", []func(string){func(d string) { write(t, d, "a.txt", "a") }, func(d string) {}},
+			[]string{"", "질문: 요구사항을 지키면서 검사를 통과할 방법이 없습니다"}, 1, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newRepo(t)
+			data := t.TempDir()
+			st, _ := store.Open(filepath.Join(data, "aio.db"))
+			defer st.Close()
+			fe := &fakeEngine{t: t, dev: tc.dev, devText: tc.text}
+			o := &Orchestrator{Engine: fe, Store: st, DataDir: data}
+			out, err := o.Run(context.Background(), Config{Repo: repo, Request: "a", Mode: ModeSolo, BudgetUSD: 1, MaxFixRounds: 3,
+				Checks: []string{`findstr NEVER a.txt`}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Status != store.ReqNoChange || !strings.Contains(out.Reason, "질문하고 멈췄습니다") {
+				t.Errorf("status %s reason %q", out.Status, out.Reason)
+			}
+			if fe.devN != tc.devRuns {
+				t.Errorf("developer ran %d times, want %d", fe.devN, tc.devRuns)
+			}
+			checks, _ := st.Checks(out.RequestID)
+			if len(checks) != tc.checks {
+				t.Errorf("checks run %d, want %d", len(checks), tc.checks)
+			}
+			if out.Worktree.Head() != out.Worktree.Base {
+				t.Error("a question must not be committed")
+			}
+			if tc.checks > 0 && !strings.Contains(out.Reason, "a.txt") {
+				t.Errorf("reason should list the changes left in the work folder: %q", out.Reason)
+			}
+		})
+	}
+}
+
+func TestDeveloperRulesKeepRequest(t *testing.T) {
+	for name, s := range map[string]string{
+		"dev": devSystemPrompt(nil, []string{"*_test.go"}), "fix": fixPrompt("필드를 추가해 줘", 1, "FAIL"),
+	} {
+		if !strings.Contains(s, "질문:") || !strings.Contains(s, "요구사항") {
+			t.Errorf("%s prompt does not tell the developer to ask instead of changing the request: %s", name, s)
+		}
 	}
 }
