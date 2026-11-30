@@ -32,6 +32,9 @@ jobs:
       - name: App build (WPF, .NET 8)
         if: matrix.preset == 'msvc'
         run: dotnet build app -c Release
+      - name: App logic tests (같은 CPU 비교)
+        if: matrix.preset == 'msvc'
+        run: dotnet test app.tests
       - name: Runner output
         run: |
           build/${{ matrix.preset }}/bin/cpu-bench-runner.exe info

@@ -1,0 +1,21 @@
+{
+  "score_version": 2,
+  "updated": "2026-11-30",
+  "cpus": [
+    {
+      "cpu": "Intel(R) Core(TM) i5-14400F",
+      "samples": [
+        {
+          "single": 1540,
+          "multi": 1620,
+          "source": "개발 PC 2026-11-30, DDR5-5600, 2채널, 32GB"
+        },
+        {
+          "single": 1517,
+          "multi": 1620,
+          "source": "개발 PC 2026-11-30, DDR5-5600, 2채널, 32GB"
+        }
+      ]
+    }
+  ]
+}

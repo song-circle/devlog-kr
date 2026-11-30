@@ -257,6 +257,7 @@ public partial class MainWindow : Window
                           + Summary.ScoreInWords(single, multi);
         ScoreWords.Foreground = (Brush)Application.Current.Resources[wasDisturbed ? "Accent" : "Text"];
         ClockText.Text = Summary.ClockInWords(j);
+        ShowCompare(j, valid && !wasDisturbed);
         ScoreItems.ItemsSource = j.GetProperty("items").EnumerateArray().Select(it =>
         {
             string key = it.GetProperty("key").GetString() ?? "";
@@ -271,6 +272,33 @@ public partial class MainWindow : Window
         bool disturbed = j.TryGetProperty("disturbed", out var d) && d.GetBoolean();
         return disturbed ? " · 측정 중 다른 프로그램이 CPU를 많이 써서 결과가 낮게 나왔을 수 있습니다. 다른 프로그램을 닫고 다시 재 보세요."
              : retries > 0 ? $" · 다른 프로그램 때문에 {retries}회를 다시 쟀습니다." : "";
+    }
+
+    /// <summary>같은 CPU 비교 줄과 [결과 보내기] 버튼. 방해받은 점수·무효 점수는 비교하지도 보내지도 않는다.</summary>
+    private void ShowCompare(JsonElement j, bool clean)
+    {
+        SendButton.Visibility = Visibility.Collapsed;
+        string cpu = j.TryGetProperty("cpu", out var c) ? c.GetString() ?? "" : "";
+        if (!clean || cpu == "") { CompareText.Text = ""; return; }
+        Compare.Result? r;
+        try { r = Compare.Against(Compare.Builtin(), cpu, j.GetProperty("score_version").GetInt32(), j.GetProperty("single").GetDouble(), j.GetProperty("multi").GetDouble()); }
+        catch (Exception e) when (e is InvalidOperationException or JsonException or KeyNotFoundException) { CompareText.Text = ""; return; }
+        if (r is null) { CompareText.Text = "같은 CPU 비교: 이 기록은 예전 점수 체계라 비교하지 않습니다."; return; }
+        CompareText.Text = Compare.InWords(r, cpu);
+        SendButton.Visibility = Visibility.Visible;
+    }
+
+    private void SendButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_score is not JsonElement j) return;
+        string cpu = j.GetProperty("cpu").GetString() ?? "";
+        string report = Compare.Report(j, UpdateCheck.Current.ToString(3), Compare.MemorySpec(_info));
+        var ok = MessageBox.Show(this,
+            "아래 내용을 GitHub에 '기준표 추가 요청'으로 보냅니다. 이름·PC 이름·IP 같은 개인 정보는 들어가지 않습니다.\n" +
+            "[확인]을 누르면 브라우저에 GitHub 글쓰기 화면이 열리고, 내용을 확인한 뒤 직접 [Submit]을 눌러야 보내집니다(GitHub 로그인 필요).\n\n" + report,
+            "결과 보내기", MessageBoxButton.OKCancel, MessageBoxImage.Information);
+        if (ok != MessageBoxResult.OK) return;
+        Process.Start(new ProcessStartInfo(Compare.IssueUrl(cpu, report)) { UseShellExecute = true });
     }
 
     // 부동소수점 측정: 행렬곱·N-body를 싱글·멀티로. 점수 v2에도 같은 항목이 들어가고, 이 카드는 이것만 따로 잰다.

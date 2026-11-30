@@ -14,6 +14,11 @@
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\VERSION').Trim())</Version>
   </PropertyGroup>
 
+  <!-- 같은 CPU 비교 기준표: 앱 안에 넣는다(인터넷에서 받지 않음). tools/reference_add.py로 갱신 -->
+  <ItemGroup>
+    <EmbeddedResource Include="reference.json" LogicalName="CpuBench.App.reference.json" />
+  </ItemGroup>
+
   <!-- 개발 중: C++ 빌드 결과(러너와 모듈 DLL)를 앱 출력 폴더로 복사. 없으면 건너뜀 -->
   <ItemGroup>
     <None Include="..\build\msvc\bin\cpu-bench-runner.exe;..\build\msvc\bin\bench_*.dll"
