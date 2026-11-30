@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "찐후기 필터",
+  "short_name": "찐후기 필터",
+  "version": "0.1.0",
+  "description": "블로그 검색 결과에 협찬 표기가 있는 글인지 배지로 보여 줍니다. 네이버 검색 결과 지원.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://search.naver.com/*",
+    "https://blog.naver.com/*",
+    "https://m.blog.naver.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://search.naver.com/search.naver*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}
