@@ -121,11 +121,19 @@ function collect(html: string): { urls: string[]; images: ImageInfo[] } {
 
 /** 가로/세로 비율이 이 이상인 이미지만 글자를 읽는다(협찬 배너는 가로로 긴 띠 모양). */
 export const BANNER_MIN_RATIO = 2.5;
+/** 작은 "#협찬" 스티커(예: 100x51, 비율 1.96)도 잡기 위해: 높이가 이 이하이고 조금이라도 가로로 길면 후보. */
+export const STICKER_MAX_HEIGHT = 160;
+export const STICKER_MIN_RATIO = 1.5;
+
+export function isBannerLike(i: { width: number; height: number }): boolean {
+  const r = i.width / i.height;
+  return r >= BANNER_MIN_RATIO || (i.height <= STICKER_MAX_HEIGHT && r >= STICKER_MIN_RATIO);
+}
 export const MAX_OCR_IMAGES = 4;
 
 /** 글자를 읽어 볼 배너 후보. 배너는 보통 글 맨 앞이나 맨 뒤에 있어서 앞 2개 + 뒤 2개. */
 export function bannerCandidates(images: ImageInfo[], max = MAX_OCR_IMAGES): ImageInfo[] {
-  const wide = images.filter((i) => i.width / i.height >= BANNER_MIN_RATIO);
+  const wide = images.filter(isBannerLike);
   if (wide.length <= max) return wide;
   const head = Math.ceil(max / 2);
   return [...wide.slice(0, head), ...wide.slice(wide.length - (max - head))];

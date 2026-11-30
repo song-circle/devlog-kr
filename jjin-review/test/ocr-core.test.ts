@@ -12,7 +12,10 @@ test("배너 후보: 가로로 긴 이미지만, 많으면 앞 2개 + 뒤 2개",
   const wide = [img(520, 78, 10), img(800, 200, 11), img(900, 300, 12), img(1000, 100, 13), img(700, 100, 14), img(600, 100, 15)];
   const got = bannerCandidates([...photos, ...wide]).map((i) => i.url);
   assert.deepEqual(got, [wide[0].url, wide[1].url, wide[4].url, wide[5].url]);
-  assert.deepEqual(bannerCandidates([img(500, 201, 20)]), [], "비율 2.5 미만은 제외");
+  assert.deepEqual(bannerCandidates([img(500, 201, 20)]), [], "큰 이미지는 비율 2.5 미만이면 제외");
+  // 실험 004에서 놓쳤던 작은 "#협찬" 스티커(100x51)
+  assert.equal(bannerCandidates([img(100, 51, 21)]).length, 1, "작은 스티커는 비율 1.5 이상이면 후보");
+  assert.deepEqual(bannerCandidates([img(120, 100, 22)]), [], "작아도 정사각형에 가까우면 제외");
 });
 
 test("pstatic 이미지 주소에 크기 지정(없으면 404)", () => {
@@ -41,6 +44,17 @@ test("이미지 글자(OCR 결과)에서 문구가 걸리면 협찬 표기 있�
   assert.equal(v.sponsored, true);
   assert.ok(v.imageTexts!.length >= 1);
   assert.equal(v.imageTexts![0].imageUrl, "https://x.example/banner.png");
+  // 실험 004에서 실제로 읽은 이미지 표기들
+  for (const s of [
+    "이 글은 서물오빠를 통해 본 업체의 제품 또는 서비스를 제공받아 작성한 글입니다.",
+    "해당 제품을 협찬받았으며 네이버 쇼핑 커넥트 활동의 일환으로 판매 발생 시 수수료를 제공받습니다",
+    "본 포스팅은 업체로부터 체험권을 제공받아 작성한 후기입니다.",
+    "이 글은 파우더룸 체험단을 통해 제품 또는 서비스를 협찬받아 작성한 후기입니다.",
+    "[다]#협찬",
+    "64 #협찬",
+  ]) {
+    assert.equal(withImageTexts(base, [{ imageUrl: "u", text: s }], RULES).sponsored, true, s);
+  }
   const none = withImageTexts(base, [{ imageUrl: "https://x.example/menu.png", text: "돈카츠 정식 12,000원" }], RULES);
   assert.equal(none.sponsored, false);
 });
