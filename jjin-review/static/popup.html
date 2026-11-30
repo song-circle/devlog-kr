@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>찐후기 필터</title>
+<style>
+  body { margin: 0; width: 260px; font: 13px/1.5 -apple-system, "Malgun Gothic", sans-serif; color: #202124; }
+  main { padding: 14px 16px; }
+  h1 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
+  h1 img { width: 20px; height: 20px; }
+  fieldset { border: 0; margin: 12px 0 0; padding: 0; }
+  legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+  label { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; }
+  fieldset:disabled { opacity: .45; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  footer { border-top: 1px solid #e8eaed; margin-top: 12px; padding-top: 8px; color: #5f6368; font-size: 12px; }
+  button { font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1><img src="icons/32.png" alt="">찐후기 필터</h1>
+  <label class="row"><span>검색 결과에 배지 표시</span><input type="checkbox" id="enabled"></label>
+  <fieldset id="modes">
+    <legend>협찬 표기 있는 글</legend>
+    <label><input type="radio" name="mode" value="badge"> 배지만</label>
+    <label><input type="radio" name="mode" value="dim"> 흐리게</label>
+    <label><input type="radio" name="mode" value="hide"> 숨기기</label>
+  </fieldset>
+  <footer>
+    <div>판별 결과는 이 브라우저에만 7일간 저장되고 어디에도 보내지 않습니다.</div>
+    <div class="row" style="margin-top:6px"><span id="cacheInfo"></span><button id="clear" type="button">저장된 결과 지우기</button></div>
+  </footer>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

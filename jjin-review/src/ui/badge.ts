@@ -137,7 +137,7 @@ function renderPanel(result: CheckResult | null): HTMLElement {
   box.append(
     el(
       "p",
-      `표기가 없다고 해서 광고가 아니라는 뜻은 아닙니다. 이미지 속 글자나 표기 없이 쓴 광고는 찾지 못합니다. · 확인: ${when}${result.fromCache ? " (저장된 결과)" : ""}`,
+      `표기가 없다고 해서 광고가 아니라는 뜻은 아닙니다. 목록에 없는 업체의 이미지 배너나 표기 없이 쓴 광고는 찾지 못합니다. · 확인: ${when}${result.fromCache ? " (저장된 결과)" : ""}`,
     ),
   );
   box.lastElementChild!.className = "note";
