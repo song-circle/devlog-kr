@@ -6,6 +6,8 @@ import { DEFAULT_SETTINGS, SETTINGS_KEY, type CheckResult, type Settings } from 
 import { createBadge, closePanel, setBadgeState, type BadgeHandle } from "./ui/badge.ts";
 
 const ATTR_ITEM = "data-jjinf"; // 글 묶음(검색 결과 한 칸)에 붙이는 판정 표시
+const ATTR_KEY = "data-jjinf-key"; // 글 묶음에 붙이는 글 키(배지가 지워졌는지 확인용)
+const BADGE_HOST = ".jjinf-badge-host";
 const ATTR_MODE = "data-jjinf-mode"; // <html>에 붙이는 처리 방식
 const STYLE_ID = "jjinf-page-style";
 
@@ -23,8 +25,8 @@ const entries = new Map<HTMLAnchorElement, Entry>();
 let io: IntersectionObserver | null = null;
 let mo: MutationObserver | null = null;
 let scanTimer: number | undefined;
-let seenLinks = new WeakSet<HTMLAnchorElement>(); // 이미 처리한 링크(다시 훑을 때 건너뜀)
-let seenItems = new WeakSet<Element>();
+// 받은 판정. 네이버가 결과 칸을 다시 그려 배지가 지워지면 새 배지에 바로 다시 붙인다(버그 021).
+const results = new Map<string, CheckResult>();
 
 const keyOf = (id: PostId) => `${id.blogId.toLowerCase()}/${id.logNo}`;
 
@@ -56,15 +58,28 @@ function findItem(title: HTMLAnchorElement, key: string): Element {
   return item;
 }
 
+/** 이 링크가 속한 칸에 이미 살아 있는 배지가 있는가. */
+function alreadyBadged(a: HTMLAnchorElement, key: string): boolean {
+  const item = a.closest(`[${ATTR_KEY}="${CSS.escape(key)}"]`);
+  return !!item && !!item.querySelector(BADGE_HOST);
+}
+
 function scan(): void {
   if (!settings.enabled) return;
+  // 네이버가 다시 그리면서 DOM에서 빠진 배지는 정리한다.
+  for (const [title, e] of entries) {
+    if (!e.badge.host.isConnected || !title.isConnected) {
+      io?.unobserve(title);
+      e.badge.host.remove();
+      entries.delete(title);
+    }
+  }
   const byKey = new Map<string, { id: PostId; links: HTMLAnchorElement[] }>();
   for (const a of document.querySelectorAll<HTMLAnchorElement>(SELECTORS.postLink)) {
-    if (seenLinks.has(a)) continue;
-    seenLinks.add(a);
     const id = parsePostUrl(a.href);
     if (!id) continue;
     const key = keyOf(id);
+    if (alreadyBadged(a, key)) continue;
     const g = byKey.get(key) ?? { id, links: [] };
     g.links.push(a);
     byKey.set(key, g);
@@ -79,14 +94,20 @@ function scan(): void {
       groups.set(item, g);
     }
     for (const [item, group] of groups) {
-      if (seenItems.has(item)) continue;
+      if (item.querySelector(BADGE_HOST)) continue;
       const title = pickTitle(group);
       if (!title) continue;
-      seenItems.add(item);
+      item.setAttribute(ATTR_KEY, key);
       const badge = createBadge(title);
       const entry: Entry = { id, key, title, badge, item, requested: false };
       entries.set(title, entry);
-      io?.observe(title);
+      const known = results.get(key);
+      if (known) {
+        entry.requested = true;
+        applyResult(entry, known);
+      } else {
+        io?.observe(title);
+      }
     }
   }
 }
@@ -105,7 +126,9 @@ async function request(entry: Entry): Promise<void> {
       blogId: entry.id.blogId,
       logNo: entry.id.logNo,
     })) as CheckResult;
-    if (entries.get(entry.title) === entry) applyResult(entry, result);
+    if (result.status !== "failed") results.set(entry.key, result);
+    // 기다리는 동안 칸이 다시 그려졌을 수 있으니, 같은 글의 살아 있는 배지 전부에 붙인다.
+    for (const e of entries.values()) if (e.key === entry.key) applyResult(e, result);
   } catch (e) {
     // 확장을 다시 불러온 직후 등: 연결이 끊긴 경우
     applyResult(entry, { status: "failed", error: String(e), checkedAt: Date.now() });
@@ -157,10 +180,9 @@ function stop(): void {
   for (const e of entries.values()) {
     e.badge.host.remove();
     e.item.removeAttribute(ATTR_ITEM);
+    e.item.removeAttribute(ATTR_KEY);
   }
   entries.clear();
-  seenLinks = new WeakSet();
-  seenItems = new WeakSet();
   document.documentElement.removeAttribute(ATTR_MODE);
 }
 
