@@ -130,6 +130,20 @@ function renderPanel(result: CheckResult | null): HTMLElement {
     }
     box.append(ul);
   }
+  if (v.imageTexts?.length) {
+    box.append(el("h3", "이미지 속 문구 (글자 인식)"));
+    const ul = el("ul");
+    for (const p of v.imageTexts) {
+      const li = el("li");
+      const a = el("a", "이미지 열기");
+      a.href = p.imageUrl;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      li.append(el("mark", p.match), ` — "${p.context}" `, a);
+      ul.append(li);
+    }
+    box.append(ul);
+  }
   if (result.status === "clean") {
     box.append(el("p", "본문에서 협찬 표기 문구와 체험단 배너를 찾지 못했습니다."));
   }

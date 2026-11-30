@@ -17,10 +17,15 @@ export interface BannerHit {
   name: string;
 }
 
+export interface ImageTextHit extends PhraseHit {
+  imageUrl: string; // 글자를 읽은 이미지
+}
+
 export interface Verdict {
   sponsored: boolean;
   phrases: PhraseHit[];
   banners: BannerHit[];
+  imageTexts?: ImageTextHit[]; // 이미지 속 글자에서 걸린 문구(이미지 판별을 켠 경우)
 }
 
 export interface PostContent {
@@ -82,6 +87,26 @@ export function findBanners(urls: string[], domains: Rules["domains"]): BannerHi
     }
   }
   return hits;
+}
+
+export interface ImageText {
+  imageUrl: string;
+  text: string;
+}
+
+/** 글자 인식(OCR)으로 읽은 이미지 글자에서 같은 문구 규칙으로 찾는다. */
+export function findImagePhrases(images: ImageText[], phrases: string[]): ImageTextHit[] {
+  const hits: ImageTextHit[] = [];
+  for (const img of images) {
+    for (const h of findPhrases(img.text, phrases)) hits.push({ ...h, imageUrl: img.imageUrl });
+  }
+  return hits;
+}
+
+/** 이미지 판별 결과를 기존 판정에 더한다. */
+export function withImageTexts(v: Verdict, images: ImageText[], rules: Rules): Verdict {
+  const imageTexts = findImagePhrases(images, rules.phrases);
+  return { ...v, imageTexts, sponsored: v.sponsored || imageTexts.length > 0 };
 }
 
 export function judge(post: PostContent, rules: Rules): Verdict {

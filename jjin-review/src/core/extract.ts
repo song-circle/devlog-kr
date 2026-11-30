@@ -61,8 +61,38 @@ function htmlToText(html: string): string {
 const URL_ATTRS = /\b(?:href|src|data-lazy-src|data-src)\s*=\s*"([^"]*)"/gi;
 const LINKDATA_ATTR = /\bdata-linkdata\s*=\s*'([^']*)'|\bdata-linkdata\s*=\s*"([^"]*)"/gi;
 
-function collectUrls(html: string): string[] {
+export interface ImageInfo {
+  url: string; // 내려받을 주소(네이버 이미지 서버는 크기 지정이 없으면 404라 ?type=w800을 붙임)
+  width: number; // 원본 크기(글 HTML에 적힌 값, 내려받기 전에 알 수 있음)
+  height: number;
+}
+
+export interface ExtractedPost extends PostContent {
+  images: ImageInfo[];
+}
+
+function parseLinkData(raw: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(decodeEntities(raw)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** pstatic 이미지 주소는 크기(type) 없이 요청하면 404(2026-11-30 확인). */
+export function downloadableImageUrl(src: string): string {
+  try {
+    const u = new URL(src);
+    if (u.hostname.endsWith(".pstatic.net") && !u.searchParams.has("type")) u.searchParams.set("type", "w800");
+    return u.toString();
+  } catch {
+    return src;
+  }
+}
+
+function collect(html: string): { urls: string[]; images: ImageInfo[] } {
   const out = new Set<string>();
+  const images: ImageInfo[] = [];
   const add = (raw: string | undefined) => {
     if (!raw) return;
     const u = decodeEntities(raw).trim();
@@ -71,26 +101,43 @@ function collectUrls(html: string): string[] {
   for (const m of html.matchAll(URL_ATTRS)) add(m[1]);
   // 이미지 링크는 <a href="#" data-linkdata='{"src": ..., "link": ...}'> 형태라 href만 보면 놓친다.
   for (const m of html.matchAll(LINKDATA_ATTR)) {
-    const raw = decodeEntities(m[1] ?? m[2] ?? "");
-    try {
-      const data = JSON.parse(raw) as Record<string, unknown>;
-      for (const key of ["src", "link", "url"]) {
-        if (typeof data[key] === "string") add(data[key] as string);
-      }
-    } catch {
-      for (const u of raw.match(/https?:\/\/[^"'\s,}]+/g) ?? []) add(u);
+    const raw = m[1] ?? m[2] ?? "";
+    const data = parseLinkData(raw);
+    if (!data) {
+      for (const u of decodeEntities(raw).match(/https?:\/\/[^"'\s,}]+/g) ?? []) add(u);
+      continue;
+    }
+    for (const key of ["src", "link", "url"]) {
+      if (typeof data[key] === "string") add(data[key] as string);
+    }
+    const width = Number(data.originalWidth);
+    const height = Number(data.originalHeight);
+    if (typeof data.src === "string" && /^https?:\/\//.test(data.src) && width > 0 && height > 0) {
+      images.push({ url: downloadableImageUrl(data.src), width, height });
     }
   }
-  return [...out];
+  return { urls: [...out], images };
+}
+
+/** 가로/세로 비율이 이 이상인 이미지만 글자를 읽는다(협찬 배너는 가로로 긴 띠 모양). */
+export const BANNER_MIN_RATIO = 2.5;
+export const MAX_OCR_IMAGES = 4;
+
+/** 글자를 읽어 볼 배너 후보. 배너는 보통 글 맨 앞이나 맨 뒤에 있어서 앞 2개 + 뒤 2개. */
+export function bannerCandidates(images: ImageInfo[], max = MAX_OCR_IMAGES): ImageInfo[] {
+  const wide = images.filter((i) => i.width / i.height >= BANNER_MIN_RATIO);
+  if (wide.length <= max) return wide;
+  const head = Math.ceil(max / 2);
+  return [...wide.slice(0, head), ...wide.slice(wide.length - (max - head))];
 }
 
 /** 본문을 못 찾으면 null(구조가 다른 글 → "확인 실패"로 표시). */
-export function extractPost(html: string): PostContent | null {
+export function extractPost(html: string): ExtractedPost | null {
   for (const marker of BODY_MARKERS) {
     const m = marker.exec(html);
     if (!m) continue;
     const body = sliceBalancedDiv(html, m.index);
-    return { text: htmlToText(body), urls: collectUrls(body) };
+    return { text: htmlToText(body), ...collect(body) };
   }
   return null;
 }

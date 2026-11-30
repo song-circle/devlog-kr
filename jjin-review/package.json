@@ -1,6 +1,6 @@
 {
   "name": "jjin-review-filter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,5 +13,9 @@
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@tesseract.js-data/kor": "^1.0.0",
+    "tesseract.js": "^7.0.0"
   }
 }

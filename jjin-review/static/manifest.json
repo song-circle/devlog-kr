@@ -2,9 +2,13 @@
   "manifest_version": 3,
   "name": "찐후기 필터",
   "short_name": "찐후기 필터",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "블로그 검색 결과에 협찬 표기가 있는 글인지 배지로 보여 줍니다. 네이버 검색 결과 지원.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "offscreen"],
+  "optional_host_permissions": ["https://*/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "host_permissions": [
     "https://search.naver.com/*",
     "https://blog.naver.com/*",

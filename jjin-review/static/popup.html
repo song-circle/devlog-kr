@@ -13,6 +13,7 @@
   label { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; }
   fieldset:disabled { opacity: .45; }
   .row { display: flex; justify-content: space-between; align-items: center; }
+  .hint { color: #5f6368; font-size: 12px; margin: 2px 0 0 22px; }
   footer { border-top: 1px solid #e8eaed; margin-top: 12px; padding-top: 8px; color: #5f6368; font-size: 12px; }
   button { font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; }
 </style>
@@ -26,6 +27,11 @@
     <label><input type="radio" name="mode" value="badge"> 배지만</label>
     <label><input type="radio" name="mode" value="dim"> 흐리게</label>
     <label><input type="radio" name="mode" value="hide"> 숨기기</label>
+  </fieldset>
+  <fieldset id="ocrBox">
+    <legend>이미지 속 글자</legend>
+    <label><input type="checkbox" id="ocr"> 배너 이미지 속 협찬 문구도 확인</label>
+    <div class="hint">가로로 긴 배너 이미지만 글자를 읽습니다(글 하나에 최대 4장). 켜면 이미지를 읽을 수 있도록 크롬이 권한을 묻습니다. 글자 인식은 이 컴퓨터 안에서만 합니다.</div>
   </fieldset>
   <footer>
     <div>판별 결과는 이 브라우저에만 7일간 저장되고 어디에도 보내지 않습니다.</div>

@@ -10,7 +10,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
 await build({
-  entryPoints: ["src/background.ts", "src/content.ts", "src/popup.ts"].map((p) => new URL(p, root).pathname.replace(/^\/(\w:)/, "$1")),
+  entryPoints: ["src/background.ts", "src/content.ts", "src/popup.ts", "src/offscreen.ts"].map((p) => new URL(p, root).pathname.replace(/^\/(\w:)/, "$1")),
   outdir: dist.pathname.replace(/^\/(\w:)/, "$1"),
   bundle: true,
   format: "iife",
@@ -20,6 +20,20 @@ await build({
 });
 
 cpSync(new URL("static/", root), dist, { recursive: true });
+
+// 글자 인식 엔진과 한국어 모델을 패키지 안에 넣는다(원격 코드·원격 모델 없음).
+// 코어는 SIMD 버전 하나만(크롬 91+ 지원), 모델은 정수 양자화 버전(4.0.0_best_int, 1.5MB. tesseract.js 기본값).
+const ocrDir = new URL("ocr/", dist);
+mkdirSync(new URL("lang/", ocrDir), { recursive: true });
+cpSync(new URL("node_modules/tesseract.js/dist/worker.min.js", root), new URL("worker.min.js", ocrDir));
+cpSync(
+  new URL("node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js", root),
+  new URL("tesseract-core-simd-lstm.wasm.js", ocrDir),
+);
+cpSync(
+  new URL("node_modules/@tesseract.js-data/kor/4.0.0_best_int/kor.traineddata.gz", root),
+  new URL("lang/kor.traineddata.gz", ocrDir),
+);
 
 // manifest 버전을 package.json과 맞춘다.
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
