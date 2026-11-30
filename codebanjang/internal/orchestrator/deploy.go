@@ -87,6 +87,10 @@ func (o *Orchestrator) DeployTo(ctx context.Context, d Deploy) (string, error) {
 // recheck runs the setup (only after newer code came in: dependencies may
 // have changed) and the checks in the request's work folder.
 func (o *Orchestrator) recheck(ctx context.Context, d Deploy, dir string, attempt int, changed bool) error {
+	// An AI may have run last in this folder: its secret files are hidden.
+	if _, err := workspace.RevealSecrets(d.Worktree.Dir); err != nil {
+		return fmt.Errorf("비밀 파일을 작업 폴더로 되돌리지 못했습니다: %w", err)
+	}
 	if changed {
 		for i, cmd := range d.Setup {
 			res := check.Run(ctx, d.Worktree.Dir, cmd, d.Timeout, filepath.Join(dir, fmt.Sprintf("deploy%d-setup-%d.txt", attempt, i+1)))

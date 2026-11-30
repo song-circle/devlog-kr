@@ -16,6 +16,8 @@ export function Current():Promise<store.Workspace>;
 
 export function DecideRule(arg1:number,arg2:boolean,arg3:string):Promise<void>;
 
+export function DefaultSecrets():Promise<Array<string>>;
+
 export function DeleteEmployee(arg1:number):Promise<void>;
 
 export function Detail(arg1:string):Promise<main.Detail>;

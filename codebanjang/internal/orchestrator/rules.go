@@ -99,7 +99,7 @@ func (o *Orchestrator) ProposeRules(ctx context.Context, r store.RequestRow, doc
 	res, runErr := o.Engine.Run(ctx, engine.Spec{
 		Prompt: rulesPrompt(r, followUps, fixes, doc), Dir: dir, Model: model, Tools: []string{"Read", "Glob", "Grep"},
 		MaxBudgetUSD: 0.5, Timeout: 5 * time.Minute, LogDir: logDir, SystemPrompt: rulesSystem, JSONSchema: rulesSchema,
-		ProfileDir: ag.ProfileDir, Env: ag.Env,
+		ProfileDir: ag.ProfileDir, Env: ag.Env, Secrets: engine.Secrets(secretsOf(r.Config)),
 	}, func(engine.Event) {})
 	o.Store.AddRun(store.Run{RequestID: r.ID, Role: "rules", Engine: o.Engine.Name(), Model: model, Status: string(res.Status),
 		Turns: res.Turns, ToolCalls: res.ToolCalls, ToolErrors: res.ToolErrors, Denials: res.Denials,
@@ -130,4 +130,14 @@ func (o *Orchestrator) ProposeRules(ctx context.Context, r store.RequestRow, doc
 	}
 	o.log("system", fmt.Sprintf("rule candidates: %d", len(kept)))
 	return kept, nil
+}
+
+// secretsOf reads the project's extra secret patterns from a request's
+// saved configuration.
+func secretsOf(config string) []string {
+	var c struct {
+		Secrets []string `json:"secrets"`
+	}
+	json.Unmarshal([]byte(config), &c)
+	return c.Secrets
 }

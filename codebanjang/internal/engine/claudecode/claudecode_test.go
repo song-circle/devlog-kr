@@ -133,3 +133,18 @@ func TestParseStreamLimited(t *testing.T) {
 		t.Errorf("status %q text %q", res.Status, res.Text)
 	}
 }
+
+func TestArgsSecrets(t *testing.T) {
+	if slices.Contains(Args(engine.Spec{}), "--disallowedTools") {
+		t.Error("no secrets should mean no deny rules")
+	}
+	a := Args(engine.Spec{Secrets: []string{".env", "config/prod.json", "bad,(x)"}})
+	i := slices.Index(a, "--disallowedTools")
+	if i < 0 {
+		t.Fatalf("deny rules missing: %v", a)
+	}
+	want := "Read(./.env),Read(**/.env),Edit(./.env),Edit(**/.env),Read(./config/prod.json),Edit(./config/prod.json)"
+	if a[i+1] != want {
+		t.Errorf("deny rules\n got %s\nwant %s", a[i+1], want)
+	}
+}

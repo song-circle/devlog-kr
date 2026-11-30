@@ -26,6 +26,10 @@ export function DecideRule(arg1, arg2, arg3) {
   return window['go']['main']['App']['DecideRule'](arg1, arg2, arg3);
 }
 
+export function DefaultSecrets() {
+  return window['go']['main']['App']['DefaultSecrets']();
+}
+
 export function DeleteEmployee(arg1) {
   return window['go']['main']['App']['DeleteEmployee'](arg1);
 }

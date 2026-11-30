@@ -215,6 +215,9 @@ func (w *Worktree) Remove(deleteBranch bool) error {
 	if _, err := git(w.Repo, "worktree", "remove", "--force", w.Dir); err != nil {
 		errs = append(errs, err)
 	}
+	if err := DropSecrets(w.Dir); err != nil {
+		errs = append(errs, err)
+	}
 	if deleteBranch {
 		if _, err := git(w.Repo, "branch", "-D", w.Branch); err != nil {
 			errs = append(errs, err)

@@ -34,7 +34,7 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 func main() { os.Exit(run()) }
 
 func run() int {
-	var checks, protect multiFlag
+	var checks, protect, copies, setup, secrets multiFlag
 	var (
 		repo        = flag.String("repo", "", "git repository to work on (required)")
 		request     = flag.String("request", "", "what you want done")
@@ -55,6 +55,9 @@ func run() int {
 	)
 	flag.Var(&checks, "check", "check command run in the worktree (repeatable); all must pass")
 	flag.Var(&protect, "protect", "glob of files the agents may not change (repeatable), e.g. *_test.go")
+	flag.Var(&copies, "copy", "git-ignored file to copy from the project into the work folder (repeatable), e.g. .env")
+	flag.Var(&setup, "setup", "command run in the work folder before anyone works (repeatable)")
+	flag.Var(&secrets, "secret", "file pattern no agent may read, on top of .env, keys etc. (repeatable)")
 	flag.Parse()
 	windows.SetConsoleOutputCP(65001)
 
@@ -106,6 +109,7 @@ func run() int {
 		PMModel: *pmModel, DevModel: *devModel, MaxFixRounds: *fixRounds, BudgetUSD: *budget,
 		TaskTimeout: *taskTO, CheckTimeout: *checkTO, Solo: *solo, Review: *reviewFlag, QAModel: *qaModel,
 		Mode: *mode, ProjectNotes: *notes, Panels: panels(*panel),
+		CopyFiles: copies, Setup: setup, Secrets: secrets,
 	})
 	if err != nil {
 		return fail(err)

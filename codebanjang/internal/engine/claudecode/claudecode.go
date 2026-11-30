@@ -79,7 +79,32 @@ func Args(spec engine.Spec) []string {
 	if spec.MaxBudgetUSD > 0 {
 		args = append(args, "--max-budget-usd", fmt.Sprintf("%.2f", spec.MaxBudgetUSD))
 	}
+	if rules := DenyRules(spec.Secrets); len(rules) > 0 {
+		args = append(args, "--disallowedTools", strings.Join(rules, ","))
+	}
 	return args
+}
+
+// DenyRules turns secret file patterns into permission rules. A Read rule
+// also keeps the file out of Grep and Glob results (checked with claude
+// 2.1.270: a Grep over the whole folder no longer finds text that is only
+// in .env); an Edit rule covers every tool that writes files.
+func DenyRules(secrets []string) []string {
+	var out []string
+	for _, p := range secrets {
+		p = strings.TrimSpace(strings.ReplaceAll(p, "\\", "/"))
+		if p == "" || strings.ContainsAny(p, ",()") {
+			continue // would break the rule list
+		}
+		for _, tool := range []string{"Read", "Edit"} {
+			if strings.Contains(p, "/") {
+				out = append(out, tool+"(./"+strings.TrimPrefix(p, "./")+")")
+			} else {
+				out = append(out, tool+"(./"+p+")", tool+"(**/"+p+")")
+			}
+		}
+	}
+	return out
 }
 
 // Run starts claude in spec.Dir, feeds the prompt on stdin and parses events.

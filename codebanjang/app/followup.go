@@ -99,7 +99,7 @@ func (a *App) FollowUp(in FollowUpInput) error {
 	}
 	// Today's project settings, not the ones from when the request began.
 	cfg.ID, cfg.Repo = r.ID, r.Repo
-	cfg.Checks, cfg.CopyFiles, cfg.Setup = proj.Checks, proj.CopyFiles, proj.Setup
+	cfg.Checks, cfg.CopyFiles, cfg.Setup, cfg.Secrets = proj.Checks, proj.CopyFiles, proj.Setup, proj.Secrets
 	cfg.Protect = append(append([]string{}, proj.Protect...), knowledge.RelPath)
 	if in.AllowProtected {
 		cfg.Protect = []string{knowledge.RelPath}

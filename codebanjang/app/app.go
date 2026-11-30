@@ -14,6 +14,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/song-circle/devlog-kr/codebanjang/internal/engine"
 	"github.com/song-circle/devlog-kr/codebanjang/internal/engine/claudecode"
 	"github.com/song-circle/devlog-kr/codebanjang/internal/knowledge"
 	"github.com/song-circle/devlog-kr/codebanjang/internal/ollama"
@@ -97,6 +98,10 @@ func (a *App) Projects() ([]store.Project, error) {
 	}
 	return w.Projects, nil
 }
+
+// DefaultSecrets are the file patterns no AI may read in any project; a
+// project's settings add more.
+func (a *App) DefaultSecrets() []string { return engine.DefaultSecrets }
 
 // SaveProject updates the settings of a folder in this workspace (folders
 // are added with AddFolder; the folder itself cannot change).
@@ -304,7 +309,7 @@ func (a *App) Start(in StartInput) (string, error) {
 		ID: id, Repo: top, Request: in.Request, Checks: proj.Checks, Protect: append(proj.Protect, knowledge.RelPath), // the document changes only through review
 		PMModel: "sonnet", DevModel: "sonnet", Agents: agents, MaxFixRounds: in.FixRounds, BudgetUSD: in.BudgetUSD,
 		TaskTimeout: 15 * time.Minute, CheckTimeout: 5 * time.Minute,
-		BaseRef: baseRef, Requester: requesterName(top), CopyFiles: proj.CopyFiles, Setup: proj.Setup, SetupTimeout: 15 * time.Minute,
+		BaseRef: baseRef, Requester: requesterName(top), CopyFiles: proj.CopyFiles, Setup: proj.Setup, Secrets: proj.Secrets, SetupTimeout: 15 * time.Minute,
 		Mode: in.Mode, ProjectID: proj.ID, ProjectNotes: proj.Notes, Knowledge: doc, Panels: panels, MeetingRounds: in.Rounds,
 	}
 	// Create the worktree and the database row now, so the request exists

@@ -83,17 +83,17 @@ func TestEngineToolLoopAndFormat(t *testing.T) {
 func TestToolsStayInsideProject(t *testing.T) {
 	root := t.TempDir()
 	os.WriteFile(filepath.Join(root, "a.txt"), []byte("hello\nworld\n"), 0o644)
-	if _, _, err := runTool(root, "read_file", map[string]any{"path": "../../secret.txt"}); err == nil {
+	if _, _, err := runTool(root, nil, "read_file", map[string]any{"path": "../../secret.txt"}); err == nil {
 		t.Error("read outside the project allowed")
 	}
-	if _, _, err := runTool(root, "read_file", map[string]any{"path": `C:\Windows\win.ini`}); err == nil {
+	if _, _, err := runTool(root, nil, "read_file", map[string]any{"path": `C:\Windows\win.ini`}); err == nil {
 		t.Error("absolute path outside the project allowed")
 	}
-	out, _, err := runTool(root, "search_text", map[string]any{"text": "WORLD"})
+	out, _, err := runTool(root, nil, "search_text", map[string]any{"text": "WORLD"})
 	if err != nil || !strings.Contains(out, "a.txt:2:") {
 		t.Errorf("search: %q %v", out, err)
 	}
-	out, _, _ = runTool(root, "list_files", map[string]any{})
+	out, _, _ = runTool(root, nil, "list_files", map[string]any{})
 	if strings.TrimSpace(out) != "a.txt" {
 		t.Errorf("list: %q", out)
 	}
@@ -112,15 +112,15 @@ func TestReadFileByNameOnly(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, "Game", "Scripts"), 0o755)
 	os.MkdirAll(filepath.Join(root, "Tools"), 0o755)
 	os.WriteFile(filepath.Join(root, "Game", "Scripts", "GameManager.cs"), []byte("class GameManager {}\n"), 0o644)
-	out, _, err := runTool(root, "read_file", map[string]any{"path": "GameManager.cs"})
+	out, _, err := runTool(root, nil, "read_file", map[string]any{"path": "GameManager.cs"})
 	if err != nil || !strings.Contains(out, "경로 보정") || !strings.Contains(out, "class GameManager") {
 		t.Errorf("unique name: %q %v", out, err)
 	}
 	os.WriteFile(filepath.Join(root, "Tools", "GameManager.cs"), []byte("x\n"), 0o644)
-	if _, _, err := runTool(root, "read_file", map[string]any{"path": "GameManager.cs"}); err == nil || !strings.Contains(err.Error(), "Tools/GameManager.cs") {
+	if _, _, err := runTool(root, nil, "read_file", map[string]any{"path": "GameManager.cs"}); err == nil || !strings.Contains(err.Error(), "Tools/GameManager.cs") {
 		t.Errorf("two candidates should be listed: %v", err)
 	}
-	if _, _, err := runTool(root, "read_file", map[string]any{"path": "Nope.cs"}); err == nil {
+	if _, _, err := runTool(root, nil, "read_file", map[string]any{"path": "Nope.cs"}); err == nil {
 		t.Error("missing file accepted")
 	}
 }
@@ -154,5 +154,26 @@ func TestEmptyAnswerRetriedThenFails(t *testing.T) {
 		if !recovers && res.Status != engine.StatusError {
 			t.Errorf("still empty should fail: %+v", res)
 		}
+	}
+}
+
+func TestToolsSkipSecrets(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "sub"), 0o755)
+	os.WriteFile(filepath.Join(root, ".env"), []byte("API_TOKEN=tok-demo-123\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "sub", ".env.local"), []byte("API_TOKEN=tok-demo-456\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "main.go"), []byte("// reads API_TOKEN\n"), 0o644)
+	secrets := engine.Secrets(nil)
+	for _, p := range []string{".env", "./.env", "sub/.env.local", ".env.local"} { // the last one only by name
+		if out, _, err := runTool(root, secrets, "read_file", map[string]any{"path": p}); err == nil || strings.Contains(out, "tok-demo") {
+			t.Errorf("read %s: %q %v", p, out, err)
+		}
+	}
+	out, _, _ := runTool(root, secrets, "search_text", map[string]any{"text": "API_TOKEN"})
+	if strings.Contains(out, "tok-demo") || !strings.Contains(out, "main.go:1:") {
+		t.Errorf("search should skip secrets only: %q", out)
+	}
+	if out, _, _ := runTool(root, nil, "search_text", map[string]any{"text": "tok-demo"}); !strings.Contains(out, ".env:1:") {
+		t.Errorf("without secrets the file is searched: %q", out)
 	}
 }

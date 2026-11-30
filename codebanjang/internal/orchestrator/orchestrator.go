@@ -61,8 +61,13 @@ type Config struct {
 	BaseRef string `json:"base_ref,omitempty"`
 	// Requester is who asked (their git user name); it goes into the work
 	// commit so others see whose change it is.
-	Requester    string        `json:"requester,omitempty"`
-	CopyFiles    []string      `json:"copy_files,omitempty"`
+	Requester string   `json:"requester,omitempty"`
+	CopyFiles []string `json:"copy_files,omitempty"`
+	// Secrets are file patterns no employee may read, on top of
+	// engine.DefaultSecrets (.env, keys). In code-changing modes the
+	// git-ignored ones are also moved out of the work folder while an AI
+	// works there, and put back for setup and checks.
+	Secrets      []string      `json:"secrets,omitempty"`
 	Setup        []string      `json:"setup,omitempty"`
 	SetupTimeout time.Duration `json:"setup_timeout,omitempty"`
 	// Panels hold meetings instead of single employees: "review" (QA review
@@ -152,6 +157,7 @@ type run struct {
 	dir      string
 	mu       sync.Mutex // guards runNo (meeting members run in parallel)
 	runNo    int
+	secretMu sync.Mutex // members running in parallel hide secrets one at a time
 	meetings []int64
 }
 
@@ -450,6 +456,10 @@ func (r *run) runAgent(ctx context.Context, taskID int64, role string, ag Agent,
 	if doc := knowledge.ForPrompt(r.cfg.Knowledge); doc != "" && r.cfg.Mode != ModeLearn {
 		system += "\n\n프로젝트 지식 문서(" + knowledge.RelPath + ", 이 프로젝트에 대해 먼저 알아야 할 것. 코드와 다르면 코드가 맞다):\n" + doc
 	}
+	// The engine hides secret files from listings too; without this an
+	// employee reported ".env does not exist (checked)" when it did.
+	system += "\n\n비밀 파일(" + strings.Join(engine.Secrets(r.cfg.Secrets), ", ") + ")은 보안 때문에 파일 목록·검색·읽기에서 모두 빠져 있다. " +
+		"보이지 않아도 '없다'고 단정하지 말고 '비밀 파일이라 확인할 수 없음'이라고 써라. 값이 필요하면 사용자에게 물어라."
 	if notes := strings.TrimSpace(r.cfg.ProjectNotes); notes != "" {
 		system += "\n\n프로젝트 설명(사용자가 등록한 배경·규칙, 반드시 따른다):\n" + notes
 	}
@@ -471,7 +481,15 @@ func (r *run) runAgent(ctx context.Context, taskID int64, role string, ag Agent,
 	spec := engine.Spec{
 		Prompt: prompt, Dir: r.wt.Dir, Model: model, MaxBudgetUSD: remaining,
 		Timeout: r.cfg.TaskTimeout, LogDir: logDir, SystemPrompt: system, JSONSchema: schema,
-		ProfileDir: ag.ProfileDir, Env: ag.Env,
+		ProfileDir: ag.ProfileDir, Env: ag.Env, Secrets: engine.Secrets(r.cfg.Secrets),
+	}
+	if !ReadOnly(r.cfg.Mode) {
+		if err := r.hideSecrets(); err != nil {
+			if manageTask {
+				st.SetTaskStatus(taskID, store.Failed, err.Error())
+			}
+			return engine.Result{}, err
+		}
 	}
 	if role != "dev" || ReadOnly(r.cfg.Mode) {
 		spec.Tools = []string{"Read", "Glob", "Grep"} // planners, reviewers and read-only modes only read
@@ -535,10 +553,39 @@ func (r *run) runAgent(ctx context.Context, taskID int64, role string, ag Agent,
 	}
 }
 
+// hideSecrets moves the work folder's secret files out before an AI runs.
+func (r *run) hideSecrets() error {
+	r.secretMu.Lock()
+	defer r.secretMu.Unlock()
+	moved, err := workspace.HideSecrets(r.wt.Dir, engine.Secrets(r.cfg.Secrets))
+	if err != nil {
+		return fmt.Errorf("비밀 파일을 작업 폴더 밖으로 옮기지 못해 AI를 실행하지 않았습니다: %w", err)
+	}
+	if len(moved) > 0 {
+		r.o.log("system", "secret files moved out while the AI works: "+strings.Join(moved, ", "))
+	}
+	return nil
+}
+
+// revealSecrets puts them back before setup commands and checks.
+func (r *run) revealSecrets() error {
+	back, err := workspace.RevealSecrets(r.wt.Dir)
+	if err != nil {
+		return fmt.Errorf("비밀 파일을 작업 폴더로 되돌리지 못했습니다: %w", err)
+	}
+	if len(back) > 0 {
+		r.o.log("system", "secret files back for the checks: "+strings.Join(back, ", "))
+	}
+	return nil
+}
+
 // verify reverts changes to protected files, runs every check, and returns
 // a failure description for the developer ("" when everything passed).
 func (r *run) verify(ctx context.Context, round int) (string, error) {
 	var fails []string
+	if err := r.revealSecrets(); err != nil {
+		return "", err
+	}
 
 	changes, err := workspace.Status(r.wt.Dir)
 	if err != nil {
@@ -583,6 +630,9 @@ func (r *run) verify(ctx context.Context, round int) (string, error) {
 // changes files git sees fails the request: those changes would be mixed
 // into the AI's work and its commit.
 func (r *run) prepare(ctx context.Context) error {
+	if err := r.revealSecrets(); err != nil { // left hidden by an earlier, interrupted run
+		return err
+	}
 	if len(r.cfg.CopyFiles) == 0 && len(r.cfg.Setup) == 0 {
 		return nil
 	}

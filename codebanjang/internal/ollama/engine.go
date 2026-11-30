@@ -173,7 +173,7 @@ func (e *Engine) Run(ctx context.Context, spec engine.Spec, onEvent func(engine.
 		for _, c := range calls {
 			res.ToolCalls++
 			name, args := c.Function.Name, c.Function.Arguments
-			out, display, terr := runTool(spec.Dir, name, args)
+			out, display, terr := runTool(spec.Dir, spec.Secrets, name, args)
 			onEvent(engine.Event{Time: time.Now(), Kind: engine.EventToolUse, Tool: display, Target: argString(args)})
 			if terr != nil {
 				res.ToolErrors++
@@ -364,13 +364,23 @@ func inside(root, p string) (string, error) {
 var skipDirs = map[string]bool{".git": true, "node_modules": true, "bin": true, "obj": true, "dist": true, "build": true, "Library": true, "Temp": true, ".vs": true}
 
 // runTool executes one read-only tool. display is the name shown in logs.
-func runTool(root, name string, args map[string]any) (string, string, error) {
+// Files matching secrets are never read or searched; listing still shows
+// them, as Claude Code's Glob does.
+func runTool(root string, secrets []string, name string, args map[string]any) (string, string, error) {
 	str := func(k string) string { v, _ := args[k].(string); return v }
+	secret := func(full string) bool {
+		rel, err := filepath.Rel(root, full)
+		return err == nil && engine.IsSecret(secrets, filepath.ToSlash(rel))
+	}
+	denied := func(p string) error { return fmt.Errorf("비밀 파일이라 읽을 수 없음: %s", p) }
 	switch name {
 	case "read_file":
 		full, err := inside(root, str("path"))
 		if err != nil {
 			return "", "Read", err
+		}
+		if secret(full) {
+			return "", "Read", denied(str("path"))
 		}
 		note := ""
 		b, err := os.ReadFile(full)
@@ -383,6 +393,9 @@ func runTool(root, name string, args map[string]any) (string, string, error) {
 			case 0:
 				return "", "Read", fmt.Errorf("파일이 없음: %s (list_files로 경로를 확인하라)", str("path"))
 			case 1:
+				if engine.IsSecret(secrets, found[0]) {
+					return "", "Read", denied(found[0])
+				}
 				if b, err = os.ReadFile(filepath.Join(root, filepath.FromSlash(found[0]))); err != nil {
 					return "", "Read", fmt.Errorf("읽을 수 없음: %s", found[0])
 				}
@@ -440,6 +453,9 @@ func runTool(root, name string, args map[string]any) (string, string, error) {
 				if skipDirs[d.Name()] {
 					return filepath.SkipDir
 				}
+				return nil
+			}
+			if secret(p) {
 				return nil
 			}
 			f, err := os.Open(p)

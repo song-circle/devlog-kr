@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AddFolder, Projects, Release, RemoveFolder, SaveProject } from '../wailsjs/go/main/App'
+  import { AddFolder, DefaultSecrets, Projects, Release, RemoveFolder, SaveProject } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
   import Knowledge from './Knowledge.svelte'
 
@@ -24,7 +24,9 @@
       error = String(e)
     }
   }
+  let defaults = $state<string[]>([])
   onMount(async () => {
+    DefaultSecrets().then((d) => (defaults = d ?? []))
     await load()
     if (draft) {
       knowledgeOf = list.find((p) => p.id === draft.projectId) ?? null
@@ -46,6 +48,7 @@
     editing = {
       ...p, checksText: (p.checks ?? []).join('\n'), protectText: (p.protect ?? []).join(', '),
       copyText: (p.copyFiles ?? []).join('\n'), setupText: (p.setup ?? []).join('\n'),
+      secretText: (p.secrets ?? []).join('\n'),
     }
   }
 
@@ -68,6 +71,7 @@
         id: editing.id, name: editing.name, repo: editing.repo, notes: editing.notes,
         checks: editing.checksText.split('\n'), protect: editing.protectText.split(','),
         copyFiles: editing.copyText.split('\n'), setup: editing.setupText.split('\n'),
+        secrets: editing.secretText.split('\n'),
         devBranch: editing.devBranch ?? '', prodBranch: editing.prodBranch ?? '',
       } as any)
       editing = null
@@ -167,7 +171,7 @@
       <div>
         <label for="pf">복사할 파일·폴더 (한 줄에 하나, 프로젝트 폴더 기준, * 사용 가능)</label>
         <textarea id="pf" rows="3" bind:value={editing.copyText} placeholder={'.env\nconfig/local.json'}></textarea>
-        <span class="small muted">git이 무시하는(.gitignore에 있는) 파일만 복사합니다. 복사한 파일은 AI도 읽을 수 있습니다.</span>
+        <span class="small muted">git이 무시하는(.gitignore에 있는) 파일만 복사합니다. 아래 비밀 파일에 해당하면 AI가 일하는 동안에는 작업 폴더에서 빼 두고, 준비 명령과 검사 때만 넣습니다.</span>
       </div>
       <div>
         <label for="ps">준비 명령 (한 줄에 하나, 차례로 실행, 각 15분 제한)</label>
@@ -175,6 +179,12 @@
         <span class="small muted">실패하거나 git에 잡히는 파일을 바꾸면 요청을 멈춥니다(AI 변경에 섞이지 않게).</span>
       </div>
     </div>
+    <div class="prep">
+      <b>비밀 파일 (AI가 읽을 수 없음)</b>
+      <span class="muted">모든 프로젝트에서 항상 막는 것: <span class="mono">{defaults.join('  ')}</span> — 질문·계획·점검을 포함한 모든 요청에서 AI가 읽거나 검색하거나 고칠 수 없습니다. .env.example 같은 예시 파일도 함께 막힙니다.</span>
+    </div>
+    <label for="sx">이 프로젝트에서 더 막을 파일 (한 줄에 하나, 파일 이름 또는 프로젝트 폴더 기준 경로, * 사용 가능)</label>
+    <textarea id="sx" rows="2" bind:value={editing.secretText} placeholder={'config/production.json\n*.secret'}></textarea>
     <label for="no">프로젝트 설명 (모든 직원에게 전달)</label>
     <textarea id="no" rows="5" bind:value={editing.notes} placeholder={'예:\n- Go 1.22, 표준 라이브러리만 사용\n- 금액은 정수 센트로 다룬다\n- 사용자 화면 문구는 한국어'}></textarea>
     <div class="actions">
@@ -200,6 +210,7 @@
         <span>검사: {p.checks?.length ? p.checks.join(' · ') : '없음'}</span>
         <span>보호: {p.protect?.length ? p.protect.join(', ') : '없음'}</span>
         <span>반영: {p.devBranch ? `origin/${p.devBranch} → ${p.prodBranch}(PR)` : '이 PC에 바로'}</span>
+        <span>비밀 파일: 기본{p.secrets?.length ? ' + ' + p.secrets.join(', ') : ''}</span>
         <span>준비: {[...(p.copyFiles ?? []).map((f) => '복사 ' + f), ...(p.setup ?? [])].join(' · ') || '없음'}</span>
       </div>
       {#if released[p.id]}<p class="ok">{released[p.id]}</p>{/if}

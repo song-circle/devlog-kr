@@ -21,6 +21,9 @@ type Project struct {
 	// the project folder, then Setup commands run (npm ci, code generation).
 	CopyFiles []string `json:"copyFiles"`
 	Setup     []string `json:"setup"`
+	// Secrets are file patterns no AI may read (.env-like files), on top of
+	// the built-in ones (engine.DefaultSecrets).
+	Secrets []string `json:"secrets"`
 	// Shared branches on the remote "origin". With DevBranch set, code
 	// changes start from origin/<dev> and are deployed by pushing there
 	// (anyone); ProdBranch is reached only through a pull request someone
@@ -76,16 +79,17 @@ func (s *Store) SaveProject(p Project) (int64, error) {
 	protect, _ := json.Marshal(cleanList(p.Protect))
 	copies, _ := json.Marshal(cleanList(p.CopyFiles))
 	setup, _ := json.Marshal(cleanList(p.Setup))
+	secrets, _ := json.Marshal(cleanList(p.Secrets))
 	if p.ID == 0 {
-		res, err := s.db.Exec(`INSERT INTO projects(name, repo, checks_json, protect_json, notes, created_at, copy_json, setup_json, dev_branch, prod_branch) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-			p.Name, p.Repo, string(checks), string(protect), p.Notes, now(), string(copies), string(setup), p.DevBranch, p.ProdBranch)
+		res, err := s.db.Exec(`INSERT INTO projects(name, repo, checks_json, protect_json, notes, created_at, copy_json, setup_json, dev_branch, prod_branch, secret_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+			p.Name, p.Repo, string(checks), string(protect), p.Notes, now(), string(copies), string(setup), p.DevBranch, p.ProdBranch, string(secrets))
 		if err != nil {
 			return 0, err
 		}
 		return res.LastInsertId()
 	}
-	_, err := s.db.Exec(`UPDATE projects SET name=?, repo=?, checks_json=?, protect_json=?, notes=?, copy_json=?, setup_json=?, dev_branch=?, prod_branch=? WHERE id=? AND deleted=0`,
-		p.Name, p.Repo, string(checks), string(protect), p.Notes, string(copies), string(setup), p.DevBranch, p.ProdBranch, p.ID)
+	_, err := s.db.Exec(`UPDATE projects SET name=?, repo=?, checks_json=?, protect_json=?, notes=?, copy_json=?, setup_json=?, dev_branch=?, prod_branch=?, secret_json=? WHERE id=? AND deleted=0`,
+		p.Name, p.Repo, string(checks), string(protect), p.Notes, string(copies), string(setup), p.DevBranch, p.ProdBranch, string(secrets), p.ID)
 	return p.ID, err
 }
 
@@ -96,14 +100,18 @@ func (s *Store) DeleteProject(id int64) error {
 
 func scanProject(sc interface{ Scan(...any) error }) (Project, error) {
 	var p Project
-	var checks, protect, copies, setup string
-	if err := sc.Scan(&p.ID, &p.Name, &p.Repo, &checks, &protect, &p.Notes, &p.CreatedAt, &copies, &setup, &p.DevBranch, &p.ProdBranch); err != nil {
+	var checks, protect, copies, setup, secrets string
+	if err := sc.Scan(&p.ID, &p.Name, &p.Repo, &checks, &protect, &p.Notes, &p.CreatedAt, &copies, &setup, &p.DevBranch, &p.ProdBranch, &secrets); err != nil {
 		return p, err
 	}
 	json.Unmarshal([]byte(checks), &p.Checks)
 	json.Unmarshal([]byte(protect), &p.Protect)
 	json.Unmarshal([]byte(copies), &p.CopyFiles)
 	json.Unmarshal([]byte(setup), &p.Setup)
+	json.Unmarshal([]byte(secrets), &p.Secrets)
+	if p.Secrets == nil {
+		p.Secrets = []string{}
+	}
 	if p.CopyFiles == nil {
 		p.CopyFiles = []string{}
 	}
@@ -120,7 +128,7 @@ func scanProject(sc interface{ Scan(...any) error }) (Project, error) {
 }
 
 func (s *Store) Projects() ([]Project, error) {
-	rows, err := s.db.Query(`SELECT id, name, repo, checks_json, protect_json, notes, created_at, copy_json, setup_json, dev_branch, prod_branch FROM projects WHERE deleted=0 ORDER BY name, id`)
+	rows, err := s.db.Query(`SELECT id, name, repo, checks_json, protect_json, notes, created_at, copy_json, setup_json, dev_branch, prod_branch, secret_json FROM projects WHERE deleted=0 ORDER BY name, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +145,7 @@ func (s *Store) Projects() ([]Project, error) {
 }
 
 func (s *Store) Project(id int64) (Project, error) {
-	p, err := scanProject(s.db.QueryRow(`SELECT id, name, repo, checks_json, protect_json, notes, created_at, copy_json, setup_json, dev_branch, prod_branch FROM projects WHERE id=? AND deleted=0`, id))
+	p, err := scanProject(s.db.QueryRow(`SELECT id, name, repo, checks_json, protect_json, notes, created_at, copy_json, setup_json, dev_branch, prod_branch, secret_json FROM projects WHERE id=? AND deleted=0`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, errors.New("없는 프로젝트입니다")
 	}

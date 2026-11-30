@@ -512,6 +512,7 @@ export namespace store {
 	    notes: string;
 	    copyFiles: string[];
 	    setup: string[];
+	    secrets: string[];
 	    devBranch: string;
 	    prodBranch: string;
 	    createdAt: string;
@@ -530,6 +531,7 @@ export namespace store {
 	        this.notes = source["notes"];
 	        this.copyFiles = source["copyFiles"];
 	        this.setup = source["setup"];
+	        this.secrets = source["secrets"];
 	        this.devBranch = source["devBranch"];
 	        this.prodBranch = source["prodBranch"];
 	        this.createdAt = source["createdAt"];

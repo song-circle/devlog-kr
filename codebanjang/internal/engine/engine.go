@@ -21,6 +21,9 @@ type Spec struct {
 	JSONSchema   string        // if set, the final answer must match this schema
 	ProfileDir   string        // engine account folder (own login); empty = the PC's default login
 	Env          []string      // extra environment, e.g. pointing the engine at a local model server
+	// Secrets are file patterns (see IsSecret) the agent must not read,
+	// search or change, e.g. .env. Empty = no such rule.
+	Secrets []string
 }
 
 // EventKind tells what an Event carries.

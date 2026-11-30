@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -330,7 +331,9 @@ func newRepoIgnoring(t *testing.T) string {
 }
 
 // The work folder gets the ignored files and the setup output before the
-// developer starts; the check can use them; none of it is committed.
+// developer starts; the check can use them; none of it is committed. The
+// copied .env is a secret: it is out of the folder while the developer
+// works and back for the check.
 func TestPrepareWorkFolder(t *testing.T) {
 	repo := newRepoIgnoring(t)
 	data := t.TempDir()
@@ -351,8 +354,14 @@ func TestPrepareWorkFolder(t *testing.T) {
 	if err != nil || out.Status != store.ReqDone {
 		t.Fatalf("%v %+v", err, out)
 	}
-	if !sawEnv || !sawBuild {
-		t.Errorf("developer saw .env %v, build output %v", sawEnv, sawBuild)
+	if sawEnv || !sawBuild {
+		t.Errorf("developer saw .env %v (want false), build output %v (want true)", sawEnv, sawBuild)
+	}
+	if !slices.Contains(fe.calls[0].Secrets, ".env") {
+		t.Errorf("engine not told about secrets: %v", fe.calls[0].Secrets)
+	}
+	if _, err := os.Stat(filepath.Join(out.Worktree.Dir, ".env")); err != nil {
+		t.Errorf(".env not back in the work folder after the checks: %v", err)
 	}
 	files, _ := exec.Command("git", "-C", out.Worktree.Dir, "show", "--name-only", "--format=", "HEAD").Output()
 	if got := strings.Fields(string(files)); strings.Join(got, ",") != "a.txt" {
@@ -494,5 +503,48 @@ func TestProposeRules(t *testing.T) {
 	cs, _ := st.RuleCandidates(7, store.RulePending)
 	if len(cs) != 1 || cs[0].RequestID != out.RequestID {
 		t.Errorf("candidates %+v", cs)
+	}
+}
+
+// Read-only modes run in the project folder itself: its .env must stay
+// where it is (the engine's rules keep the employee from reading it), and
+// the project's own secret patterns reach the engine.
+func TestReadOnlyKeepsProjectSecrets(t *testing.T) {
+	repo := newRepoIgnoring(t)
+	data := t.TempDir()
+	st, _ := store.Open(filepath.Join(data, "aio.db"))
+	defer st.Close()
+	var sawEnv bool
+	fe := &fakeEngine{t: t, dev: []func(string){func(d string) {
+		_, err := os.Stat(filepath.Join(d, ".env"))
+		sawEnv = err == nil
+	}}}
+	o := &Orchestrator{Engine: fe, Store: st, DataDir: data}
+	if _, err := o.Run(context.Background(), Config{Repo: repo, Request: "설정은?", Mode: ModeAsk, BudgetUSD: 1,
+		Secrets: []string{"config/prod.json"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !sawEnv {
+		t.Error("the project's own .env was moved in a read-only mode")
+	}
+	if s := fe.calls[0].Secrets; !slices.Contains(s, ".env") || !slices.Contains(s, "config/prod.json") {
+		t.Errorf("secrets given to the engine: %v", s)
+	}
+}
+
+// Employees are told that secret files are hidden, so they do not report
+// them as missing.
+func TestSecretsExplainedToEmployees(t *testing.T) {
+	repo := newRepoIgnoring(t)
+	data := t.TempDir()
+	st, _ := store.Open(filepath.Join(data, "aio.db"))
+	defer st.Close()
+	fe := &fakeEngine{t: t, dev: []func(string){func(string) {}}}
+	o := &Orchestrator{Engine: fe, Store: st, DataDir: data}
+	if _, err := o.Run(context.Background(), Config{Repo: repo, Request: "설정은?", Mode: ModeAsk, BudgetUSD: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if s := fe.calls[0].SystemPrompt; !strings.Contains(s, "비밀 파일(.env, .env.*") || !strings.Contains(s, "단정하지 말고") {
+		t.Errorf("system prompt does not explain hidden secrets:\n%s", s)
 	}
 }
