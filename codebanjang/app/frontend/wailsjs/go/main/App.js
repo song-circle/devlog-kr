@@ -42,8 +42,16 @@ export function Discard(arg1) {
   return window['go']['main']['App']['Discard'](arg1);
 }
 
+export function Easy() {
+  return window['go']['main']['App']['Easy']();
+}
+
 export function Employees() {
   return window['go']['main']['App']['Employees']();
+}
+
+export function Explain(arg1) {
+  return window['go']['main']['App']['Explain'](arg1);
 }
 
 export function FollowUp(arg1) {
@@ -142,6 +150,10 @@ export function Running() {
   return window['go']['main']['App']['Running']();
 }
 
+export function SaveEasy(arg1) {
+  return window['go']['main']['App']['SaveEasy'](arg1);
+}
+
 export function SaveEmployee(arg1) {
   return window['go']['main']['App']['SaveEmployee'](arg1);
 }
@@ -156,6 +168,10 @@ export function SaveProject(arg1) {
 
 export function Start(arg1) {
   return window['go']['main']['App']['Start'](arg1);
+}
+
+export function StartEasy(arg1) {
+  return window['go']['main']['App']['StartEasy'](arg1);
 }
 
 export function Stop(arg1) {

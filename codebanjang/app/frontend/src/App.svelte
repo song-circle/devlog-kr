@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { CloseWorkspace, Current, List, NewWindow, RenameWorkspace, Running } from '../wailsjs/go/main/App'
+  import { CloseWorkspace, Current, Easy, List, NewWindow, RenameWorkspace, Running, SaveEasy } from '../wailsjs/go/main/App'
   import { EventsOn } from '../wailsjs/runtime/runtime'
   import type { store } from '../wailsjs/go/models'
   import NewRequest from './NewRequest.svelte'
@@ -9,6 +9,9 @@
   import Projects from './Projects.svelte'
   import Welcome from './Welcome.svelte'
   import Overview from './Overview.svelte'
+  import EasySettings from './EasySettings.svelte'
+  import EasyRequest from './EasyRequest.svelte'
+  import EasyView from './EasyView.svelte'
 
   type Log = { id: string; t: number; role: string; line: string }
 
@@ -21,10 +24,12 @@
   let error = $state('')
   let draft = $state<{ projectId: number; text: string } | null>(null) // knowledge draft to review
   let tick = $state(0) // bumps when a request finishes so the detail reloads
+  let easy = $state(false) // the easy screen (for people who do not read code)
 
   async function refresh() {
     try {
       ws = (await Current()) ?? null
+      easy = (await Easy())?.enabled ?? false
       loaded = true
       requests = (await List()) ?? []
       running = (await Running()) ?? []
@@ -71,6 +76,25 @@
     }
   }
 
+  // Leave the easy screen for the full one (settings stay).
+  async function leaveEasy() {
+    try {
+      const c = await Easy()
+      await SaveEasy({ ...c, enabled: false } as any)
+      easy = false
+      selected = null
+    } catch (e) {
+      error = String(e)
+    }
+  }
+
+  const plainStatus: Record<string, string> = {
+    RUNNING: '진행 중', DONE: '확인 필요', NO_CHANGE: '질문 있음', FAILED: '실패', CANCELLED: '중지', INTERRUPTED: '끊김',
+    APPROVED: '반영됨', DEV: '개발 서버 반영', DISCARDED: '버림',
+  }
+
+  const readOnlyModes = ['ask', 'plan', 'audit', 'meeting', 'learn']
+
   function started(id: string) {
     logs[id] = []
     selected = id
@@ -89,6 +113,35 @@
     {#if error}<div class="err">{error}</div>{/if}
     <Welcome onopened={switched} />
   </main>
+{:else if easy}
+<div class="layout">
+  <aside>
+    <div class="brand"><span class="wsname">{ws.name}</span></div>
+    <button class="primary new" onclick={() => (selected = null)}>+ 새로 요청하기</button>
+    <div class="list">
+      {#each requests as r (r.id)}
+        {@const st = running.includes(r.id) ? 'RUNNING' : r.status}
+        <button class="item" class:active={selected === r.id} onclick={() => (selected = r.id)}>
+          <div class="row1"><span class="status s-{st}">{st === 'DONE' && readOnlyModes.includes(r.mode) ? '답변' : (plainStatus[st] ?? st)}</span><span class="when">{r.createdAt.slice(5, 16).replace('T', ' ')}</span></div>
+          <div class="text">{short(r.text)}</div>
+        </button>
+      {:else}
+        <div class="empty">아직 요청이 없습니다</div>
+      {/each}
+    </div>
+    <button class="nav full" onclick={leaveEasy}>전체 화면으로 (관리자용)</button>
+  </aside>
+  <main>
+    {#if error}<div class="err">{error}</div>{/if}
+    {#if selected === null || !requests.some((r) => r.id === selected)}
+      <EasyRequest onstarted={started} />
+    {:else}
+      {#key selected}
+        <EasyView id={selected} live={logs[selected] ?? []} isRunning={running.includes(selected)} {tick} onchanged={refresh} />
+      {/key}
+    {/if}
+  </main>
+</div>
 {:else}
 <div class="layout">
   <aside>
@@ -108,6 +161,7 @@
       <button class="nav" class:active={selected === 'projects'} onclick={() => (selected = 'projects')}>폴더 설정</button>
       <button class="nav" class:active={selected === 'employees'} onclick={() => (selected = 'employees')}>직원</button>
     </div>
+    <button class="nav overview" class:active={selected === 'easy'} onclick={() => (selected = 'easy')}>쉬운 화면 (비개발자용)</button>
     <div class="list">
       {#each requests as r (r.id)}
         <button class="item" class:active={selected === r.id} onclick={() => (selected = r.id)}>
@@ -131,6 +185,8 @@
       <NewRequest onstarted={started} onemployees={() => (selected = 'employees')} onprojects={() => (selected = 'projects')} />
     {:else if selected === 'employees'}
       <Employees />
+    {:else if selected === 'easy'}
+      <EasySettings onswitch={() => { easy = true; selected = null }} />
     {:else if selected === 'overview'}
       <Overview {tick} onopen={(id) => (selected = id)} />
     {:else if selected === 'projects'}
@@ -159,6 +215,7 @@
   .navs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 12px 12px; }
   .nav { background: transparent; }
   .overview { margin: 0 12px 6px; }
+  .full { margin: 8px 12px 12px; font-size: 12px; }
   .nav.active { border-color: var(--accent); }
   .list { overflow-y: auto; flex: 1; padding: 0 8px 12px; }
   .item { display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; margin-bottom: 4px; padding: 9px 10px; }

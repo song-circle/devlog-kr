@@ -24,7 +24,11 @@ export function Detail(arg1:string):Promise<main.Detail>;
 
 export function Discard(arg1:string):Promise<void>;
 
+export function Easy():Promise<main.EasyConfig>;
+
 export function Employees():Promise<Array<main.EmployeeView>>;
+
+export function Explain(arg1:string):Promise<string>;
 
 export function FollowUp(arg1:main.FollowUpInput):Promise<void>;
 
@@ -74,6 +78,8 @@ export function RuleCandidates(arg1:number):Promise<Array<store.RuleCandidate>>;
 
 export function Running():Promise<Array<string>>;
 
+export function SaveEasy(arg1:main.EasyConfig):Promise<void>;
+
 export function SaveEmployee(arg1:store.Employee):Promise<number>;
 
 export function SaveKnowledge(arg1:number,arg2:string):Promise<main.KnowledgeView>;
@@ -81,5 +87,7 @@ export function SaveKnowledge(arg1:number,arg2:string):Promise<main.KnowledgeVie
 export function SaveProject(arg1:store.Project):Promise<number>;
 
 export function Start(arg1:main.StartInput):Promise<string>;
+
+export function StartEasy(arg1:main.EasyStartInput):Promise<string>;
 
 export function Stop(arg1:string):Promise<void>;

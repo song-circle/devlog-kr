@@ -102,6 +102,7 @@ export namespace main {
 	    deployTarget: string;
 	    lastAnswer: string;
 	    protect: string[];
+	    plainSummary: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Detail(source);
@@ -119,6 +120,7 @@ export namespace main {
 	        this.deployTarget = source["deployTarget"];
 	        this.lastAnswer = source["lastAnswer"];
 	        this.protect = source["protect"];
+	        this.plainSummary = source["plainSummary"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -138,6 +140,44 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class EasyConfig {
+	    enabled: boolean;
+	    askId: number;
+	    codeMode: string;
+	    team: Record<string, number>;
+	    budgetUsd: number;
+	    fixRounds: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new EasyConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.askId = source["askId"];
+	        this.codeMode = source["codeMode"];
+	        this.team = source["team"];
+	        this.budgetUsd = source["budgetUsd"];
+	        this.fixRounds = source["fixRounds"];
+	    }
+	}
+	export class EasyStartInput {
+	    projectId: number;
+	    request: string;
+	    kind: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EasyStartInput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.projectId = source["projectId"];
+	        this.request = source["request"];
+	        this.kind = source["kind"];
+	    }
 	}
 	export class EmployeeView {
 	    id: number;
@@ -312,6 +352,7 @@ export namespace main {
 	    rounds: number;
 	    budgetUsd: number;
 	    fixRounds: number;
+	    plain: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new StartInput(source);
@@ -327,6 +368,7 @@ export namespace main {
 	        this.rounds = source["rounds"];
 	        this.budgetUsd = source["budgetUsd"];
 	        this.fixRounds = source["fixRounds"];
+	        this.plain = source["plain"];
 	    }
 	}
 
