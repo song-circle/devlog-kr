@@ -29,7 +29,7 @@ func TestPlainRequestAndExplain(t *testing.T) {
 	if err != nil || out.Status != store.ReqDone {
 		t.Fatalf("%v %+v", err, out)
 	}
-	if !strings.Contains(fe.calls[0].SystemPrompt, "개발자가 아니다") {
+	if !strings.Contains(fe.calls[0].SystemPrompt, "개발자가 아니고") {
 		t.Errorf("developer was not told to use plain words")
 	}
 	r, _ := st.GetRequest(out.RequestID)
@@ -60,7 +60,7 @@ func TestNotPlainByDefault(t *testing.T) {
 	if _, err := o.Run(context.Background(), Config{Repo: repo, Request: "구조는?", Mode: ModeAsk}); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(fe.calls[0].SystemPrompt, "개발자가 아니다") {
+	if strings.Contains(fe.calls[0].SystemPrompt, "개발자가 아니고") {
 		t.Error("plain rule added without the easy screen")
 	}
 }
