@@ -139,6 +139,18 @@ func (s *Store) WorkCommit(id string) string {
 	return c
 }
 
+// PlainSummary is the plain-words explanation of a request's change ("" if none yet).
+func (s *Store) PlainSummary(id string) string {
+	var t string
+	s.db.QueryRow(`SELECT plain_summary FROM requests WHERE id=?`, id).Scan(&t)
+	return t
+}
+
+func (s *Store) SetPlainSummary(id, text string) error {
+	_, err := s.db.Exec(`UPDATE requests SET plain_summary=? WHERE id=?`, text, id)
+	return err
+}
+
 // SetRequestStatus records the user's decision on a finished request.
 func (s *Store) SetRequestStatus(id, status, reason string) error {
 	_, err := s.db.Exec(`UPDATE requests SET status=?, reason=? WHERE id=?`, status, reason, id)

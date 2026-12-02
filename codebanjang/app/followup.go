@@ -141,6 +141,7 @@ func (a *App) FollowUp(in FollowUpInput) error {
 			runtime.EventsEmit(a.ctx, "log", LogLine{ID: r.ID, Seconds: time.Since(start).Seconds(), Role: role, Line: line})
 		}}
 	wt := workspace.Open(r.Repo, r.Worktree, r.Branch, r.Base)
+	a.st.SetPlainSummary(r.ID, "") // the change is about to be different
 	go func() {
 		defer func() {
 			a.mu.Lock()
@@ -159,6 +160,7 @@ func (a *App) FollowUp(in FollowUpInput) error {
 			if md, err := report.Markdown(a.st.DB(), r.ID, diffStat); err == nil {
 				os.WriteFile(filepath.Join(out.Dir, "report.md"), []byte(md), 0o644)
 			}
+			a.autoExplain(r.ID)
 		}
 		runtime.EventsEmit(a.ctx, "done", ev)
 		go a.autoRules(r.ID)

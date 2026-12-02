@@ -76,6 +76,9 @@ type Config struct {
 	// and "meeting" (meeting mode) a discussion, both with 2+ members.
 	Panels        map[string][]Agent `json:"panels,omitempty"`
 	MeetingRounds int                `json:"meeting_rounds,omitempty"` // default 2
+	// Plain: the person asking does not read code (the easy screen), so
+	// whatever employees say to them is written without code terms.
+	Plain bool `json:"plain,omitempty"`
 }
 
 // Modes.
@@ -485,6 +488,9 @@ func (r *run) runAgent(ctx context.Context, taskID int64, role string, ag Agent,
 		"보이지 않아도 '없다'고 단정하지 말고 '비밀 파일이라 확인할 수 없음'이라고 써라. 값이 필요하면 사용자에게 물어라."
 	if notes := strings.TrimSpace(r.cfg.ProjectNotes); notes != "" {
 		system += "\n\n프로젝트 설명(사용자가 등록한 배경·규칙, 반드시 따른다):\n" + notes
+	}
+	if r.cfg.Plain {
+		system += "\n\n" + plainRule
 	}
 	if ag.Prompt != "" {
 		system += "\n\n이 직원에게만 주는 추가 지시:\n" + ag.Prompt

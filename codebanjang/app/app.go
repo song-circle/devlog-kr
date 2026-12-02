@@ -169,6 +169,7 @@ type StartInput struct {
 	Rounds    int                `json:"rounds"`
 	BudgetUSD float64            `json:"budgetUsd"`
 	FixRounds int                `json:"fixRounds"`
+	Plain     bool               `json:"plain"` // easy screen: plain words, explained change
 }
 
 // slotsFor lists who takes part in each mode.
@@ -311,6 +312,7 @@ func (a *App) Start(in StartInput) (string, error) {
 		TaskTimeout: 15 * time.Minute, CheckTimeout: 5 * time.Minute,
 		BaseRef: baseRef, Requester: requesterName(top), CopyFiles: proj.CopyFiles, Setup: proj.Setup, Secrets: proj.Secrets, SetupTimeout: 15 * time.Minute,
 		Mode: in.Mode, ProjectID: proj.ID, ProjectNotes: proj.Notes, Knowledge: doc, Panels: panels, MeetingRounds: in.Rounds,
+		Plain: in.Plain,
 	}
 	// Create the worktree and the database row now, so the request exists
 	// (and setup errors reach the form) before this call returns.
@@ -339,6 +341,7 @@ func (a *App) Start(in StartInput) (string, error) {
 			if md, err := report.Markdown(a.st.DB(), id, diffStat); err == nil {
 				os.WriteFile(filepath.Join(out.Dir, "report.md"), []byte(md), 0o644)
 			}
+			a.autoExplain(id) // before "done", so the screen shows it on reload
 		}
 		runtime.EventsEmit(a.ctx, "done", ev)
 		go a.autoRules(id) // learn from it if someone had to step in
@@ -398,6 +401,8 @@ type Detail struct {
 	// to answer); Protect the project's protected files (for follow-ups).
 	LastAnswer string   `json:"lastAnswer"`
 	Protect    []string `json:"protect"`
+	// PlainSummary explains the change in plain words (easy screen).
+	PlainSummary string `json:"plainSummary"`
 }
 
 // LastProjectID is the project used last time (0 if none).
@@ -424,7 +429,7 @@ func (a *App) Detail(id string) (*Detail, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Detail{Request: r}
+	d := &Detail{Request: r, PlainSummary: a.st.PlainSummary(id)}
 	var proj store.Project
 	proj, d.DeployTarget = a.deployTarget(r.ProjectID)
 	d.Protect = proj.Protect

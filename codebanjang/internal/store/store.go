@@ -176,6 +176,8 @@ func Open(path string) (*Store, error) {
 		`ALTER TABLE requests ADD COLUMN work_commit TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE projects ADD COLUMN setup_json TEXT NOT NULL DEFAULT '[]'`,
 		`ALTER TABLE projects ADD COLUMN secret_json TEXT NOT NULL DEFAULT '[]'`,
+		// What a code change did, in plain words for someone who does not read code.
+		`ALTER TABLE requests ADD COLUMN plain_summary TEXT NOT NULL DEFAULT ''`,
 	} {
 		if _, err := db.Exec(m); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
