@@ -38,6 +38,8 @@ export function Knowledge(arg1:number):Promise<main.KnowledgeView>;
 
 export function LastProjectID():Promise<number>;
 
+export function LeaveEasy(arg1:string):Promise<void>;
+
 export function List():Promise<Array<store.RequestRow>>;
 
 export function Login(arg1:number):Promise<void>;
@@ -85,6 +87,8 @@ export function SaveEmployee(arg1:store.Employee):Promise<number>;
 export function SaveKnowledge(arg1:number,arg2:string):Promise<main.KnowledgeView>;
 
 export function SaveProject(arg1:store.Project):Promise<number>;
+
+export function SetEasyPassword(arg1:string,arg2:string):Promise<void>;
 
 export function Start(arg1:main.StartInput):Promise<string>;
 

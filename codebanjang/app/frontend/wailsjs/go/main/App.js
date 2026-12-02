@@ -70,6 +70,10 @@ export function LastProjectID() {
   return window['go']['main']['App']['LastProjectID']();
 }
 
+export function LeaveEasy(arg1) {
+  return window['go']['main']['App']['LeaveEasy'](arg1);
+}
+
 export function List() {
   return window['go']['main']['App']['List']();
 }
@@ -164,6 +168,10 @@ export function SaveKnowledge(arg1, arg2) {
 
 export function SaveProject(arg1) {
   return window['go']['main']['App']['SaveProject'](arg1);
+}
+
+export function SetEasyPassword(arg1, arg2) {
+  return window['go']['main']['App']['SetEasyPassword'](arg1, arg2);
 }
 
 export function Start(arg1) {

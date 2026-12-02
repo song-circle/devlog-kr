@@ -148,6 +148,7 @@ export namespace main {
 	    team: Record<string, number>;
 	    budgetUsd: number;
 	    fixRounds: number;
+	    locked: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new EasyConfig(source);
@@ -161,6 +162,7 @@ export namespace main {
 	        this.team = source["team"];
 	        this.budgetUsd = source["budgetUsd"];
 	        this.fixRounds = source["fixRounds"];
+	        this.locked = source["locked"];
 	    }
 	}
 	export class EasyStartInput {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { CloseWorkspace, Current, Easy, List, NewWindow, RenameWorkspace, Running, SaveEasy } from '../wailsjs/go/main/App'
+  import { CloseWorkspace, Current, Easy, LeaveEasy, List, NewWindow, RenameWorkspace, Running } from '../wailsjs/go/main/App'
   import { EventsOn } from '../wailsjs/runtime/runtime'
   import type { store } from '../wailsjs/go/models'
   import NewRequest from './NewRequest.svelte'
@@ -25,11 +25,17 @@
   let draft = $state<{ projectId: number; text: string } | null>(null) // knowledge draft to review
   let tick = $state(0) // bumps when a request finishes so the detail reloads
   let easy = $state(false) // the easy screen (for people who do not read code)
+  let easyLocked = $state(false)
+  let leaving = $state(false) // asking for the lock password
+  let leavePw = $state('')
+  let leaveErr = $state('')
 
   async function refresh() {
     try {
       ws = (await Current()) ?? null
-      easy = (await Easy())?.enabled ?? false
+      const ec = await Easy()
+      easy = ec?.enabled ?? false
+      easyLocked = ec?.locked ?? false
       loaded = true
       requests = (await List()) ?? []
       running = (await Running()) ?? []
@@ -78,13 +84,19 @@
 
   // Leave the easy screen for the full one (settings stay).
   async function leaveEasy() {
+    if (!leaving) easyLocked = (await Easy())?.locked ?? false // may have been set since the last refresh
+    if (easyLocked && !leaving) {
+      leaving = true
+      return
+    }
+    leaveErr = ''
     try {
-      const c = await Easy()
-      await SaveEasy({ ...c, enabled: false } as any)
-      easy = false
+      await LeaveEasy(leavePw)
+      easy = leaving = false
+      leavePw = ''
       selected = null
     } catch (e) {
-      error = String(e)
+      leaveErr = String(e).replace(/^Error: /, '')
     }
   }
 
@@ -129,7 +141,18 @@
         <div class="empty">아직 요청이 없습니다</div>
       {/each}
     </div>
-    <button class="nav full" onclick={leaveEasy}>전체 화면으로 (관리자용)</button>
+    {#if leaving}
+      <div class="leave">
+        <input type="password" placeholder="관리자 암호" bind:value={leavePw} onkeydown={(e) => e.key === 'Enter' && leaveEasy()} />
+        <div class="leavebtns">
+          <button class="small" disabled={!leavePw} onclick={leaveEasy}>확인</button>
+          <button class="small" onclick={() => { leaving = false; leavePw = ''; leaveErr = '' }}>취소</button>
+        </div>
+        {#if leaveErr}<div class="lerr">{leaveErr}</div>{/if}
+      </div>
+    {:else}
+      <button class="nav full" onclick={leaveEasy}>{easyLocked ? '🔒 ' : ''}전체 화면으로 (관리자용)</button>
+    {/if}
   </aside>
   <main>
     {#if error}<div class="err">{error}</div>{/if}
@@ -186,7 +209,7 @@
     {:else if selected === 'employees'}
       <Employees />
     {:else if selected === 'easy'}
-      <EasySettings onswitch={() => { easy = true; selected = null }} />
+      <EasySettings onswitch={() => { easy = true; selected = null; refresh() }} />
     {:else if selected === 'overview'}
       <Overview {tick} onopen={(id) => (selected = id)} />
     {:else if selected === 'projects'}
@@ -216,6 +239,9 @@
   .nav { background: transparent; }
   .overview { margin: 0 12px 6px; }
   .full { margin: 8px 12px 12px; font-size: 12px; }
+  .leave { margin: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .leavebtns { display: flex; gap: 6px; }
+  .lerr { color: var(--red); font-size: 12px; }
   .nav.active { border-color: var(--accent); }
   .list { overflow-y: auto; flex: 1; padding: 0 8px 12px; }
   .item { display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; margin-bottom: 4px; padding: 9px 10px; }

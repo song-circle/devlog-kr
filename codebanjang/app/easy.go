@@ -29,6 +29,7 @@ type EasyConfig struct {
 	Team      map[string]int64 `json:"team"`     // pm / dev / qa -> employee id
 	BudgetUSD float64          `json:"budgetUsd"`
 	FixRounds int              `json:"fixRounds"`
+	Locked    bool             `json:"locked"` // leaving needs a password (read only, see easylock.go)
 }
 
 const easyKey = "easy_config"
@@ -50,6 +51,7 @@ func (a *App) Easy() (*EasyConfig, error) {
 	if c.Team == nil {
 		c.Team = map[string]int64{}
 	}
+	c.Locked = a.easyLocked()
 	staff, err := a.st.Employees()
 	if err != nil {
 		return nil, err
@@ -86,6 +88,10 @@ func (a *App) SaveEasy(c EasyConfig) error {
 	if err := a.ready(); err != nil {
 		return err
 	}
+	if cur, err := a.Easy(); err == nil && cur.Enabled && cur.Locked {
+		return errors.New("쉬운 화면이 잠겨 있습니다. 암호로 전체 화면에 돌아간 뒤 바꾸세요")
+	}
+	c.Locked = false // derived from the stored password, never saved
 	if orchestrator.ReadOnly(c.CodeMode) {
 		return errors.New("고쳐 줘의 진행 방식은 혼자 개발·팀·팀 + QA 리뷰 중 하나입니다")
 	}
