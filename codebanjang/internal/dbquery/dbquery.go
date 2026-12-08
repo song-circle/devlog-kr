@@ -181,7 +181,8 @@ func Run(ctx context.Context, db *sql.DB, q string) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	// The server stops the query first with a clear error; this is the backstop.
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout+5*time.Second)
 	defer cancel()
 	conn, err := db.Conn(ctx)
 	if err != nil {
