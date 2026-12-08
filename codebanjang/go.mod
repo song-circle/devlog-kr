@@ -3,12 +3,14 @@ module github.com/song-circle/devlog-kr/codebanjang
 go 1.27.0
 
 require (
+	github.com/go-sql-driver/mysql v1.9.3
 	github.com/wailsapp/wails/v2 v2.17.1
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.62.0
 )
 
 require (
+	filippo.io/edwards25519 v1.1.0 // indirect
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
 	github.com/bep/debounce v1.2.1 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect

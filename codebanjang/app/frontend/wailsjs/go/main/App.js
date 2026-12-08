@@ -62,6 +62,10 @@ export function ForgetWorkspace(arg1) {
   return window['go']['main']['App']['ForgetWorkspace'](arg1);
 }
 
+export function HasProjectDB(arg1) {
+  return window['go']['main']['App']['HasProjectDB'](arg1);
+}
+
 export function Knowledge(arg1) {
   return window['go']['main']['App']['Knowledge'](arg1);
 }
@@ -130,6 +134,10 @@ export function ProposeRules(arg1) {
   return window['go']['main']['App']['ProposeRules'](arg1);
 }
 
+export function QueryData(arg1, arg2) {
+  return window['go']['main']['App']['QueryData'](arg1, arg2);
+}
+
 export function RecentWorkspaces() {
   return window['go']['main']['App']['RecentWorkspaces']();
 }
@@ -172,6 +180,10 @@ export function SaveProject(arg1) {
 
 export function SetEasyPassword(arg1, arg2) {
   return window['go']['main']['App']['SetEasyPassword'](arg1, arg2);
+}
+
+export function SetProjectDB(arg1, arg2) {
+  return window['go']['main']['App']['SetProjectDB'](arg1, arg2);
 }
 
 export function Start(arg1) {

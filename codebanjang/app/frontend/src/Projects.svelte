@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AddFolder, DefaultSecrets, Projects, Release, RemoveFolder, SaveProject } from '../wailsjs/go/main/App'
+  import { AddFolder, DefaultSecrets, HasProjectDB, Projects, Release, RemoveFolder, SaveProject, SetProjectDB } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
   import Knowledge from './Knowledge.svelte'
 
@@ -49,6 +49,32 @@
       ...p, checksText: (p.checks ?? []).join('\n'), protectText: (p.protect ?? []).join(', '),
       copyText: (p.copyFiles ?? []).join('\n'), setupText: (p.setup ?? []).join('\n'),
       secretText: (p.secrets ?? []).join('\n'),
+    }
+  }
+
+  // Data lookups: the DB address is write-only from here (never read back).
+  let dbSet = $state(false)
+  let dsn = $state('')
+  let dbMsg = $state('')
+  let dbBusy = $state(false)
+  $effect(() => {
+    const id = editing?.id
+    dsn = ''
+    dbMsg = ''
+    if (id) HasProjectDB(id).then((v) => (dbSet = v))
+  })
+  async function saveDB(value: string) {
+    dbBusy = true
+    dbMsg = ''
+    try {
+      await SetProjectDB(editing.id, value)
+      dbSet = value !== ''
+      dsn = ''
+      dbMsg = value ? '연결을 확인하고 저장했습니다' : '데이터 보기를 껐습니다'
+    } catch (e) {
+      dbMsg = String(e)
+    } finally {
+      dbBusy = false
     }
   }
 
@@ -185,6 +211,17 @@
     </div>
     <label for="sx">이 프로젝트에서 더 막을 파일 (한 줄에 하나, 파일 이름 또는 프로젝트 폴더 기준 경로, * 사용 가능)</label>
     <textarea id="sx" rows="2" bind:value={editing.secretText} placeholder={'config/production.json\n*.secret'}></textarea>
+    <div class="prep">
+      <b>데이터 보기 (MySQL/MariaDB, 읽기만)</b>
+      <span class="muted">쉬운 화면에 '데이터 보기'가 생깁니다. AI에게는 테이블 구조만 보내고 자료는 보내지 않습니다. SELECT 권한만 있는 계정이어야 저장됩니다. 주소는 이 PC의 Windows 계정으로 암호화해 두고 화면에 다시 보여 주지 않습니다. 지금: {dbSet ? '설정됨' : '없음'}</span>
+    </div>
+    <label for="db">DB 주소 (예: readonly:암호@tcp(10.0.0.5:3306)/shop)</label>
+    <div class="row">
+      <input id="db" type="password" autocomplete="off" bind:value={dsn} placeholder={dbSet ? '바꿀 때만 입력' : ''} />
+      <button disabled={dbBusy || !dsn.trim()} onclick={() => saveDB(dsn)}>{dbBusy ? '확인 중…' : '연결 확인 후 저장'}</button>
+      {#if dbSet}<button disabled={dbBusy} onclick={() => saveDB('')}>끄기</button>{/if}
+    </div>
+    {#if dbMsg}<span class="small muted">{dbMsg}</span>{/if}
     <label for="no">프로젝트 설명 (모든 직원에게 전달)</label>
     <textarea id="no" rows="5" bind:value={editing.notes} placeholder={'예:\n- Go 1.22, 표준 라이브러리만 사용\n- 금액은 정수 센트로 다룬다\n- 사용자 화면 문구는 한국어'}></textarea>
     <div class="actions">
