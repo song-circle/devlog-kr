@@ -216,7 +216,7 @@
       <span class="muted">쉬운 화면에 '데이터 보기'가 생깁니다. AI에게는 테이블 구조만 보내고 자료는 보내지 않습니다. SELECT 권한만 있는 계정이어야 저장됩니다. 주소는 이 PC의 Windows 계정으로 암호화해 두고 화면에 다시 보여 주지 않습니다. 지금: {dbSet ? '설정됨' : '없음'}</span>
     </div>
     <label for="db">DB 주소 (예: readonly:암호@tcp(10.0.0.5:3306)/shop)</label>
-    <div class="row">
+    <div class="row nowrap">
       <input id="db" type="password" autocomplete="off" bind:value={dsn} placeholder={dbSet ? '바꿀 때만 입력' : ''} />
       <button disabled={dbBusy || !dsn.trim()} onclick={() => saveDB(dsn)}>{dbBusy ? '확인 중…' : '연결 확인 후 저장'}</button>
       {#if dbSet}<button disabled={dbBusy} onclick={() => saveDB('')}>끄기</button>{/if}
@@ -265,6 +265,7 @@
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
   .card.edit { border-color: var(--accent); margin-bottom: 16px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .nowrap button { white-space: nowrap; }
   .btns { display: flex; gap: 6px; }
   .name { font-size: 16px; margin-right: 8px; }
   .mono { font-family: var(--mono); font-size: 12px; }
