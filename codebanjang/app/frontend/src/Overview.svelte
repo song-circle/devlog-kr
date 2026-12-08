@@ -15,6 +15,7 @@
   async function load(fetch: boolean) {
     if (!pid) return
     busy = fetch
+    if (fetch) note = '' // the PR it names may be merged by now
     try {
       const x = await Overview(pid, fetch)
       x.columns ??= []
