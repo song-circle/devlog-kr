@@ -30,6 +30,8 @@ export function Employees():Promise<Array<main.EmployeeView>>;
 
 export function Explain(arg1:string):Promise<string>;
 
+export function ExportSettings(arg1:number,arg2:string,arg3:string):Promise<boolean>;
+
 export function FollowUp(arg1:main.FollowUpInput):Promise<void>;
 
 export function ForgetWorkspace(arg1:number):Promise<void>;
@@ -43,6 +45,8 @@ export function HasProjectDB(arg1:number):Promise<boolean>;
 export function HasProjectLog(arg1:number):Promise<boolean>;
 
 export function HasProjectSSH(arg1:number):Promise<boolean>;
+
+export function ImportSettings(arg1:string):Promise<boolean>;
 
 export function Knowledge(arg1:number):Promise<main.KnowledgeView>;
 

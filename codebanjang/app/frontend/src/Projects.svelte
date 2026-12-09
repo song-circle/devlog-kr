@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AddFolder, DefaultSecrets, GuessProjectConfig, HasProjectAESKey, HasProjectDB, HasProjectSSH, ProjectDBViaSSH, Projects, Release, RemoveFolder, SaveProject, SetProjectAESKey, SetProjectDB, SetProjectLog } from '../wailsjs/go/main/App'
+  import { AddFolder, DefaultSecrets, ExportSettings, GuessProjectConfig, HasProjectAESKey, HasProjectDB, HasProjectSSH, ProjectDBViaSSH, Projects, Release, RemoveFolder, SaveProject, SetProjectAESKey, SetProjectDB, SetProjectLog } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
   import Knowledge from './Knowledge.svelte'
 
@@ -107,6 +107,22 @@
     }
   }
   let viaSSH = $state(false)
+  // Settings file for staff PCs (view-only lookups).
+  let exPw = $state('')
+  let exKey = $state('')
+  let exMsg = $state('')
+  async function exportSettings() {
+    exMsg = ''
+    try {
+      if (await ExportSettings(editing.id, exPw, exKey)) {
+        exMsg = '내보냈습니다. 파일과 암호를 따로 전달하세요(같은 메신저 창에 함께 보내지 않기).'
+        exPw = ''
+        exKey = ''
+      }
+    } catch (e) {
+      exMsg = String(e)
+    }
+  }
   let dsnShow = $state(false)
   // Fill the form from the project's config files; the developer checks and saves.
   let fillMsg = $state('')
@@ -311,6 +327,16 @@
       </div>
     {/if}
     {#if dbMsg}<span class="small muted">{dbMsg}</span>{/if}
+    <div class="prep">
+      <b>직원 PC용 설정 내보내기 (조회 전용)</b>
+      <span class="muted">위 DB·SSH·암호화 키와 쉬운 화면 잠금 암호를 암호 건 파일(.cbset) 하나로 묶습니다. 직원 PC에서 '설정 가져오기'로 넣으면 코드를 내려받고 조회 전용 쉬운 화면으로 시작합니다. 직원 PC에 갈 SSH는 로그 읽기·DB 터널만 되는 키로 바꿔 두세요.</span>
+    </div>
+    <textarea rows="3" placeholder="GitHub 읽기 전용 배포 키의 개인 키 내용 (-----BEGIN OPENSSH PRIVATE KEY----- …)" bind:value={exKey}></textarea>
+    <div class="row nowrap">
+      <input type="password" autocomplete="off" placeholder="파일 암호 (8자 이상)" bind:value={exPw} />
+      <button disabled={!exPw || !exKey.trim()} onclick={exportSettings}>설정 내보내기</button>
+    </div>
+    {#if exMsg}<span class="small muted">{exMsg}</span>{/if}
     <label for="no">프로젝트 설명 (모든 직원에게 전달)</label>
     <textarea id="no" rows="5" bind:value={editing.notes} placeholder={'예:\n- Go 1.22, 표준 라이브러리만 사용\n- 금액은 정수 센트로 다룬다\n- 사용자 화면 문구는 한국어'}></textarea>
     <div class="actions">

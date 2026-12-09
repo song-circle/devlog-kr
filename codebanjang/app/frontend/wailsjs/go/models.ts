@@ -234,6 +234,7 @@ export namespace main {
 	    budgetUsd: number;
 	    fixRounds: number;
 	    locked: boolean;
+	    viewOnly: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new EasyConfig(source);
@@ -248,6 +249,7 @@ export namespace main {
 	        this.budgetUsd = source["budgetUsd"];
 	        this.fixRounds = source["fixRounds"];
 	        this.locked = source["locked"];
+	        this.viewOnly = source["viewOnly"];
 	    }
 	}
 	export class EasyStartInput {

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { ForgetWorkspace, NewWindow, OpenFolder, OpenWorkspace, RecentWorkspaces } from '../wailsjs/go/main/App'
+  import { ForgetWorkspace, ImportSettings, NewWindow, OpenFolder, OpenWorkspace, RecentWorkspaces } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
 
   let { onopened }: { onopened: () => void } = $props()
 
   let recent = $state<store.Workspace[]>([])
   let error = $state('')
+  let importing = $state(false)
+  let importPw = $state('')
 
   async function load() {
     try {
@@ -42,7 +44,15 @@
   <div class="start">
     <button class="primary" onclick={() => run(OpenFolder, onopened)}>폴더 열기</button>
     <button onclick={() => run(() => NewWindow(0))}>새 창</button>
+    <button onclick={() => (importing = !importing)}>설정 가져오기</button>
   </div>
+  {#if importing}
+    <div class="start">
+      <input type="password" placeholder="설정 파일 암호" bind:value={importPw} />
+      <button class="primary" disabled={!importPw} onclick={() => run(() => ImportSettings(importPw), onopened)}>파일 고르기</button>
+    </div>
+    <p class="hint">담당 개발자에게 받은 .cbset 파일과 암호로 운영 데이터·오류 로그 보기를 설정합니다. 파일을 고른 뒤 코드를 내려받을 폴더를 고르세요(git 필요).</p>
+  {/if}
   {#if error}<p class="err">{error}</p>{/if}
 
   <h2>최근 작업공간</h2>

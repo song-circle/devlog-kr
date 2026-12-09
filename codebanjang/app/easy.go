@@ -30,6 +30,7 @@ type EasyConfig struct {
 	BudgetUSD float64          `json:"budgetUsd"`
 	FixRounds int              `json:"fixRounds"`
 	Locked    bool             `json:"locked"` // leaving needs a password (read only, see easylock.go)
+	ViewOnly  bool             `json:"viewOnly"` // no "고쳐 줘": ask, data and error log only
 }
 
 const easyKey = "easy_config"
@@ -124,8 +125,12 @@ func (a *App) StartEasy(in EasyStartInput) (string, error) {
 	s := StartInput{ProjectID: in.ProjectID, Request: in.Request, BudgetUSD: c.BudgetUSD, FixRounds: c.FixRounds, Plain: true}
 	switch in.Kind {
 	case "ask":
+		a.pullImported(in.ProjectID)
 		s.Mode, s.Team = orchestrator.ModeAsk, map[string]int64{"ask": c.AskID}
 	case "fix":
+		if c.ViewOnly {
+			return "", errors.New("조회 전용 화면에서는 고칠 수 없습니다")
+		}
 		s.Mode, s.Team = c.CodeMode, c.Team
 	default:
 		return "", fmt.Errorf("알 수 없는 요청 종류: %s", in.Kind)

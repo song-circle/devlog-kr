@@ -234,6 +234,7 @@ func (a *App) QueryData(projectID int64, question string) (*DataAnswer, error) {
 	if err != nil {
 		return nil, err
 	}
+	a.pullImported(projectID)
 	db, done, err := a.openDB(projectID, dsn, a.ProjectDBViaSSH(projectID))
 	if err != nil {
 		return nil, err

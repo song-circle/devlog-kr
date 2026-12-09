@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { HasProjectDB, HasProjectLog, LastProjectID, ProjectLogErrors, Projects, QueryData, StartEasy } from '../wailsjs/go/main/App'
+  import { Easy, HasProjectDB, HasProjectLog, LastProjectID, ProjectLogErrors, Projects, QueryData, StartEasy } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
 
   let { onstarted }: { onstarted: (id: string) => void } = $props()
@@ -13,6 +13,7 @@
   let hasDB = $state(false)
   let data = $state<any | null>(null)
   let showSQL = $state(false)
+  let viewOnly = $state(false)
 
   $effect(() => {
     const id = projectId
@@ -58,6 +59,7 @@
 
   onMount(async () => {
     try {
+      viewOnly = (await Easy())?.viewOnly ?? false
       projects = (await Projects()) ?? []
       const last = await LastProjectID()
       projectId = projects.some((p) => p.id === last) ? last : (projects[0]?.id ?? 0)
@@ -98,9 +100,11 @@
       <button class="big" disabled={busy || !projectId || !request.trim()} onclick={() => start('ask')}>
         <b>물어보기</b><span>프로그램은 그대로 두고 답만 받습니다</span>
       </button>
-      <button class="big primary" disabled={busy || !projectId || !request.trim()} onclick={() => start('fix')}>
-        <b>고쳐 줘</b><span>따로 고쳐 보고, 확인한 뒤에 반영합니다</span>
-      </button>
+      {#if !viewOnly}
+        <button class="big primary" disabled={busy || !projectId || !request.trim()} onclick={() => start('fix')}>
+          <b>고쳐 줘</b><span>따로 고쳐 보고, 확인한 뒤에 반영합니다</span>
+        </button>
+      {/if}
       {#if hasDB}
         <button class="big" disabled={busy || !projectId || !request.trim()} onclick={lookup}>
           <b>{busy && !data ? '찾는 중…' : '데이터 보기'}</b><span>저장된 자료를 표로 봅니다 (읽기만 함)</span>
@@ -110,7 +114,7 @@
     {#if hasLog}
       <button class="logbtn" disabled={busy || !projectId} onclick={readLog}>{busy && logText === null ? '읽는 중…' : '운영 오류 로그 보기'}</button>
     {/if}
-    <p class="muted small">고친 내용은 바로 반영되지 않습니다. 끝나면 무엇이 바뀌었는지 설명을 보고 '개발 서버에 반영'을 눌러야 반영됩니다.</p>
+    {#if !viewOnly}<p class="muted small">고친 내용은 바로 반영되지 않습니다. 끝나면 무엇이 바뀌었는지 설명을 보고 '개발 서버에 반영'을 눌러야 반영됩니다.</p>{/if}
   {/if}
   {#if error}<p class="err">{error}</p>{/if}
   {#if logText !== null}

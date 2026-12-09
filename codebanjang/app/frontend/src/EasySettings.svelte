@@ -101,6 +101,7 @@
       <input id="fix" type="number" min="0" max="10" bind:value={c.fixRounds} />
     </div>
   </div>
+  <label class="chk"><input type="checkbox" bind:checked={c.viewOnly} /> 조회 전용 ('고쳐 줘'를 숨기고 물어보기·데이터 보기·운영 오류 로그만)</label>
   <p class="muted small">반영은 '개발 서버에 반영'(개발 브랜치)까지만 할 수 있습니다. 운영 반영은 지금처럼 작업 현황 화면의 PR로만 합니다.</p>
   <h2>잠금</h2>
   <p class="muted small">암호를 정하면 쉬운 화면에서 전체 화면으로 돌아갈 때 암호를 묻습니다(5번 틀리면 30초 대기). 실수로 설정을 건드리지 않게 하는 장치이고,

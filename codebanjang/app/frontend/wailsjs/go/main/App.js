@@ -54,6 +54,10 @@ export function Explain(arg1) {
   return window['go']['main']['App']['Explain'](arg1);
 }
 
+export function ExportSettings(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ExportSettings'](arg1, arg2, arg3);
+}
+
 export function FollowUp(arg1) {
   return window['go']['main']['App']['FollowUp'](arg1);
 }
@@ -80,6 +84,10 @@ export function HasProjectLog(arg1) {
 
 export function HasProjectSSH(arg1) {
   return window['go']['main']['App']['HasProjectSSH'](arg1);
+}
+
+export function ImportSettings(arg1) {
+  return window['go']['main']['App']['ImportSettings'](arg1);
 }
 
 export function Knowledge(arg1) {
