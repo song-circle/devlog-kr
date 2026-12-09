@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AddFolder, DefaultSecrets, HasProjectDB, Projects, Release, RemoveFolder, SaveProject, SetProjectDB } from '../wailsjs/go/main/App'
+  import { AddFolder, DefaultSecrets, HasProjectAESKey, HasProjectDB, Projects, Release, RemoveFolder, SaveProject, SetProjectAESKey, SetProjectDB } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
   import Knowledge from './Knowledge.svelte'
 
@@ -61,8 +61,27 @@
     const id = editing?.id
     dsn = ''
     dbMsg = ''
+    aesKey = ''
     if (id) HasProjectDB(id).then((v) => (dbSet = v))
+    if (id) HasProjectAESKey(id).then((v) => (aesSet = v))
   })
+  // The decryption key, also write-only.
+  let aesSet = $state(false)
+  let aesKey = $state('')
+  async function saveAES(value: string) {
+    dbBusy = true
+    dbMsg = ''
+    try {
+      await SetProjectAESKey(editing.id, value)
+      aesSet = value !== ''
+      aesKey = ''
+      dbMsg = value ? '암호 풀기 키를 저장했습니다' : '암호 풀기를 껐습니다'
+    } catch (e) {
+      dbMsg = String(e)
+    } finally {
+      dbBusy = false
+    }
+  }
   async function saveDB(value: string) {
     dbBusy = true
     dbMsg = ''
@@ -221,6 +240,14 @@
       <button disabled={dbBusy || !dsn.trim()} onclick={() => saveDB(dsn)}>{dbBusy ? '확인 중…' : '연결 확인 후 저장'}</button>
       {#if dbSet}<button disabled={dbBusy} onclick={() => saveDB('')}>끄기</button>{/if}
     </div>
+    {#if dbSet}
+      <label for="aes">암호화된 열을 풀어 볼 키 (프로젝트 SQL의 AES_DECRYPT(UNHEX(열), 키)에 쓰는 글자 키, 선택) — 지금: {aesSet ? '설정됨' : '없음'}</label>
+      <div class="row nowrap">
+        <input id="aes" type="password" autocomplete="off" bind:value={aesKey} placeholder={aesSet ? '바꿀 때만 입력' : ''} />
+        <button disabled={dbBusy || !aesKey} onclick={() => saveAES(aesKey)}>키 저장</button>
+        {#if aesSet}<button disabled={dbBusy} onclick={() => saveAES('')}>끄기</button>{/if}
+      </div>
+    {/if}
     {#if dbMsg}<span class="small muted">{dbMsg}</span>{/if}
     <label for="no">프로젝트 설명 (모든 직원에게 전달)</label>
     <textarea id="no" rows="5" bind:value={editing.notes} placeholder={'예:\n- Go 1.22, 표준 라이브러리만 사용\n- 금액은 정수 센트로 다룬다\n- 사용자 화면 문구는 한국어'}></textarea>

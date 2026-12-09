@@ -124,6 +124,10 @@ ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION`)
 // locks, and functions that stall or read server files.
 var forbidden = regexp.MustCompile(`\b(into|update|lock|share|sleep|benchmark|load_file|get_lock|handler)\b`)
 
+// keyUse is the only place a query may name a variable: the decryption key
+// as AES_DECRYPT's key, so no query can show the key itself.
+var keyUse = regexp.MustCompile(`aes_decrypt\(\s*unhex\([^()@]*\)\s*,\s*@aes_key\s*\)`)
+
 // CheckSelect returns the statement without a trailing ';' when it is a
 // single SELECT (or WITH ... SELECT) and fails otherwise. Comments are
 // refused because MySQL runs /*! ... */ as code.
@@ -164,6 +168,9 @@ func CheckSelect(q string) (string, error) {
 	if m := forbidden.FindString(bare); m != "" {
 		return "", fmt.Errorf("조회 문장에 쓸 수 없는 말이 있습니다: %s", m)
 	}
+	if strings.Count(bare, "@") != len(keyUse.FindAllString(bare, -1)) {
+		return "", errors.New("@변수는 암호 풀기 AES_DECRYPT(UNHEX(열), @aes_key)에만 쓸 수 있습니다 (UNHEX 안에는 함수를 넣지 않음)")
+	}
 	return q, nil
 }
 
@@ -175,8 +182,8 @@ type Result struct {
 }
 
 // Run checks q with CheckSelect and runs it in a read-only transaction
-// with a server-side time limit.
-func Run(ctx context.Context, db *sql.DB, q string) (*Result, error) {
+// with a server-side time limit. A non-empty aesKey is set as @aes_key.
+func Run(ctx context.Context, db *sql.DB, q, aesKey string) (*Result, error) {
 	q, err := CheckSelect(q)
 	if err != nil {
 		return nil, err
@@ -192,6 +199,11 @@ func Run(ctx context.Context, db *sql.DB, q string) (*Result, error) {
 	// One of these exists: MySQL (ms) or MariaDB (s); the other fails.
 	conn.ExecContext(ctx, fmt.Sprintf("SET SESSION max_execution_time=%d", QueryTimeout.Milliseconds()))
 	conn.ExecContext(ctx, fmt.Sprintf("SET SESSION max_statement_time=%d", int(QueryTimeout.Seconds())))
+	if aesKey != "" {
+		if _, err := conn.ExecContext(ctx, "SET @aes_key = ?", aesKey); err != nil {
+			return nil, err
+		}
+	}
 	tx, err := conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err

@@ -62,6 +62,10 @@ export function ForgetWorkspace(arg1) {
   return window['go']['main']['App']['ForgetWorkspace'](arg1);
 }
 
+export function HasProjectAESKey(arg1) {
+  return window['go']['main']['App']['HasProjectAESKey'](arg1);
+}
+
 export function HasProjectDB(arg1) {
   return window['go']['main']['App']['HasProjectDB'](arg1);
 }
@@ -180,6 +184,10 @@ export function SaveProject(arg1) {
 
 export function SetEasyPassword(arg1, arg2) {
   return window['go']['main']['App']['SetEasyPassword'](arg1, arg2);
+}
+
+export function SetProjectAESKey(arg1, arg2) {
+  return window['go']['main']['App']['SetProjectAESKey'](arg1, arg2);
 }
 
 export function SetProjectDB(arg1, arg2) {

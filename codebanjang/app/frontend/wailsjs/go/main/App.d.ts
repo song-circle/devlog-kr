@@ -34,6 +34,8 @@ export function FollowUp(arg1:main.FollowUpInput):Promise<void>;
 
 export function ForgetWorkspace(arg1:number):Promise<void>;
 
+export function HasProjectAESKey(arg1:number):Promise<boolean>;
+
 export function HasProjectDB(arg1:number):Promise<boolean>;
 
 export function Knowledge(arg1:number):Promise<main.KnowledgeView>;
@@ -93,6 +95,8 @@ export function SaveKnowledge(arg1:number,arg2:string):Promise<main.KnowledgeVie
 export function SaveProject(arg1:store.Project):Promise<number>;
 
 export function SetEasyPassword(arg1:string,arg2:string):Promise<void>;
+
+export function SetProjectAESKey(arg1:number,arg2:string):Promise<void>;
 
 export function SetProjectDB(arg1:number,arg2:string):Promise<void>;
 

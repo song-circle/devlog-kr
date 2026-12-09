@@ -37,14 +37,8 @@ func (a *App) HasProjectDB(projectID int64) bool {
 // SetProjectDB stores a project's DB address after checking that it
 // connects and that the account can only read. "" turns lookups off.
 func (a *App) SetProjectDB(projectID int64, dsn string) error {
-	if err := a.ready(); err != nil {
+	if err := a.canSetDB(projectID); err != nil {
 		return err
-	}
-	if !a.inWorkspace(projectID) {
-		return errors.New("이 작업공간의 폴더가 아닙니다")
-	}
-	if cur, err := a.Easy(); err == nil && cur.Enabled && cur.Locked {
-		return errors.New("쉬운 화면이 잠겨 있습니다")
 	}
 	dsn = strings.TrimSpace(dsn)
 	if dsn == "" {
@@ -63,24 +57,71 @@ func (a *App) SetProjectDB(projectID int64, dsn string) error {
 	if err := dbquery.ReadOnlyAccount(ctx, db); err != nil {
 		return err
 	}
-	enc, err := dpapi(true, []byte(dsn))
-	if err != nil {
+	return a.seal(dbKey(projectID), dsn)
+}
+
+func (a *App) canSetDB(projectID int64) error {
+	if err := a.ready(); err != nil {
 		return err
 	}
-	return a.st.SetSetting(dbKey(projectID), base64.StdEncoding.EncodeToString(enc))
+	if !a.inWorkspace(projectID) {
+		return errors.New("이 작업공간의 폴더가 아닙니다")
+	}
+	if cur, err := a.Easy(); err == nil && cur.Enabled && cur.Locked {
+		return errors.New("쉬운 화면이 잠겨 있습니다")
+	}
+	return nil
+}
+
+func aesKeyName(projectID int64) string { return fmt.Sprintf("db_aes:%d", projectID) }
+
+// HasProjectAESKey tells whether encrypted columns are shown decrypted.
+func (a *App) HasProjectAESKey(projectID int64) bool {
+	v, _ := a.st.Setting(aesKeyName(projectID))
+	return v != ""
+}
+
+// SetProjectAESKey stores the text key the project's own SQL passes to
+// AES_DECRYPT(UNHEX(col), key), sealed like the DB address. "" turns it off.
+func (a *App) SetProjectAESKey(projectID int64, key string) error {
+	if err := a.canSetDB(projectID); err != nil {
+		return err
+	}
+	if key == "" {
+		return a.st.SetSetting(aesKeyName(projectID), "")
+	}
+	return a.seal(aesKeyName(projectID), key)
 }
 
 func (a *App) projectDSN(projectID int64) (string, error) {
-	v, _ := a.st.Setting(dbKey(projectID))
+	dsn, err := a.unseal(dbKey(projectID))
+	if err == nil && dsn == "" {
+		err = errors.New("이 프로그램에는 데이터 보기가 설정되지 않았습니다. 담당 개발자에게 부탁하세요")
+	}
+	return dsn, err
+}
+
+// seal stores a value encrypted for this Windows user; unseal reads it
+// back ("" when not set).
+func (a *App) seal(name, value string) error {
+	enc, err := dpapi(true, []byte(value))
+	if err != nil {
+		return err
+	}
+	return a.st.SetSetting(name, base64.StdEncoding.EncodeToString(enc))
+}
+
+func (a *App) unseal(name string) (string, error) {
+	v, _ := a.st.Setting(name)
 	if v == "" {
-		return "", errors.New("이 프로그램에는 데이터 보기가 설정되지 않았습니다. 담당 개발자에게 부탁하세요")
+		return "", nil
 	}
 	b, err := base64.StdEncoding.DecodeString(v)
 	if err == nil {
 		b, err = dpapi(false, b)
 	}
 	if err != nil {
-		return "", errors.New("저장된 DB 주소를 풀지 못했습니다(다른 Windows 계정에서 저장했을 수 있음). 다시 설정하세요")
+		return "", errors.New("저장된 값을 풀지 못했습니다(다른 Windows 계정에서 저장했을 수 있음). 다시 설정하세요")
 	}
 	return string(b), nil
 }
@@ -171,7 +212,16 @@ func (a *App) QueryData(projectID int64, question string) (*DataAnswer, error) {
 	os.MkdirAll(logDir, 0o755)
 
 	ans := &DataAnswer{}
+	aesKey, err := a.unseal(aesKeyName(projectID))
+	if err != nil {
+		return nil, err
+	}
 	prompt := fmt.Sprintf("테이블 구조:\n%s\n질문:\n%s\n", schema, question)
+	if aesKey != "" {
+		prompt += "\n암호화된 열(프로젝트 코드에서 AES_DECRYPT(UNHEX(열), 키)로 푸는 열)은 코드를 찾아 확인하고 " +
+			"CAST(AES_DECRYPT(UNHEX(열), @aes_key) AS CHAR)로 풀어 보여 준다. 키 값은 몰라도 된다(@aes_key에 들어 있음). " +
+			"UNHEX 안에는 열이나 CASE만 쓰고 함수는 넣지 않는다. @aes_key 말고 다른 @변수는 쓰지 않는다.\n"
+	}
 	for attempt := 1; attempt <= 2; attempt++ {
 		res, err := (&claudecode.Engine{}).Run(ctx, engine.Spec{
 			Prompt: prompt, Dir: proj.Repo, Model: ag.Model, Tools: []string{"Read", "Glob", "Grep"},
@@ -191,7 +241,7 @@ func (a *App) QueryData(projectID int64, question string) (*DataAnswer, error) {
 		if ans.SQL == "" {
 			return ans, nil
 		}
-		r, err := dbquery.Run(ctx, db, ans.SQL)
+		r, err := dbquery.Run(ctx, db, ans.SQL, aesKey)
 		if err == nil {
 			ans.Result, ans.Error = r, ""
 			return ans, nil

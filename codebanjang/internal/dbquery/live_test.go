@@ -42,19 +42,19 @@ func TestLive(t *testing.T) {
 		t.Errorf("schema:\n%s\n%v", s, err)
 	}
 
-	r, err := Run(ctx, db, "select id, memo from orders order by id;")
+	r, err := Run(ctx, db, "select id, memo from orders order by id;", "")
 	if err != nil || len(r.Rows) != 5 || r.Truncated || r.Columns[1] != "memo" {
 		t.Fatalf("run: %+v %v", r, err)
 	}
 	if r.Rows[1][1] != nil || r.Rows[0][1] != "문 앞" {
 		t.Errorf("NULL/text cells: %v %v", r.Rows[0], r.Rows[1])
 	}
-	if r, err := Run(ctx, db, "select n from big"); err != nil || len(r.Rows) != MaxRows || !r.Truncated {
+	if r, err := Run(ctx, db, "select n from big", ""); err != nil || len(r.Rows) != MaxRows || !r.Truncated {
 		t.Errorf("big: %d rows, truncated=%v, %v", len(r.Rows), r.Truncated, err)
 	}
 	// A runaway query ends at QueryTimeout (takes that long).
 	start := time.Now()
-	if _, err := Run(ctx, db, "select count(*) from big a, big b, big c"); err == nil || time.Since(start) > QueryTimeout+2*time.Second {
+	if _, err := Run(ctx, db, "select count(*) from big a, big b, big c", ""); err == nil || time.Since(start) > QueryTimeout+2*time.Second {
 		t.Errorf("slow query: %v after %s", err, time.Since(start))
 	} else {
 		t.Logf("slow query stopped after %s: %v", time.Since(start).Round(time.Second), err)

@@ -10,6 +10,9 @@ func TestCheckSelect(t *testing.T) {
 		"select 'it''s', \"a\\\"b\", `update` from x":   "select 'it''s', \"a\\\"b\", `update` from x",
 		"select update_date, replace(a,'x','y') from t": "select update_date, replace(a,'x','y') from t",
 		"(select 1)": "(select 1)",
+		"select CAST(AES_DECRYPT(UNHEX(m.tel), @aes_key) AS CHAR) AS 전화 from m": "select CAST(AES_DECRYPT(UNHEX(m.tel), @aes_key) AS CHAR) AS 전화 from m",
+		"select aes_decrypt(unhex(case when f='S' then a.name else b.name end), @aes_key) from t": "select aes_decrypt(unhex(case when f='S' then a.name else b.name end), @aes_key) from t",
+		"select 'x@y.com' from t": "select 'x@y.com' from t",
 	}
 	for in, want := range ok {
 		got, err := CheckSelect(in)
@@ -32,6 +35,11 @@ func TestCheckSelect(t *testing.T) {
 		"select 'unclosed",
 		"show tables",
 		"select load_file('/etc/passwd')",
+		"select @aes_key",
+		"select concat(upper(a), @aes_key) from t",
+		"select aes_decrypt(unhex(a), @aes_key), @aes_key from t",
+		"select aes_decrypt(unhex(concat(a)), @aes_key) from t",
+		"select @@version",
 	}
 	for _, in := range bad {
 		if got, err := CheckSelect(in); err == nil {
