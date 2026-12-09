@@ -93,7 +93,7 @@
       </div>
     {/each}
     <div>
-      <label for="budget">요청 하나당 예산 (USD)</label>
+      <label for="budget">요청 하나당 사용 한도 (API 환산 USD — 넘으면 멈춤)</label>
       <input id="budget" type="number" min="0.1" step="0.5" bind:value={c.budgetUsd} />
     </div>
     <div>

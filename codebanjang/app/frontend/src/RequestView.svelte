@@ -179,7 +179,7 @@
           <label class="chk"><input type="checkbox" bind:checked={allowProtected} /> 이번에는 보호 파일({d.protect.join(', ')})도 고쳐도 됨</label>
         {/if}
         <span class="grow"></span>
-        <label class="chk" for="mb">추가 예산 $</label>
+        <label class="chk" for="mb">추가 사용 한도(API 환산) $</label>
         <input id="mb" class="num" type="number" min="0.1" step="0.5" bind:value={moreBudget} />
         <button class="primary" disabled={busy || !answer.trim()} onclick={followUp}>이어서 시키기</button>
       </div>
@@ -188,14 +188,14 @@
   {/if}
 
   <div class="stats">
-    <div><span>비용</span><b>${r.costUsd.toFixed(4)}</b></div>
+    <div><span title="API 요금으로 환산한 값, 구독에서는 청구되지 않음">사용량(API 환산)</span><b>${r.costUsd.toFixed(4)}</b></div>
     <div><span>AI 실행</span><b>{r.runs}회</b></div>
     {#if !readOnly}<div><span>검사</span><b>{d.checks.filter((c) => c.exitCode === 0 && !c.timedOut).length}/{d.checks.length} 통과</b></div>
     <div><span>수정</span><b>{d.tasks.filter((t) => t.kind === 'fix').length}회</b></div>{/if}
   </div>
 
   <table>
-    <thead><tr><th>#</th><th>단계</th><th>담당</th><th>내용</th><th>상태</th><th>비용</th><th>시간</th></tr></thead>
+    <thead><tr><th>#</th><th>단계</th><th>담당</th><th>내용</th><th>상태</th><th>사용량</th><th>시간</th></tr></thead>
     <tbody>
       {#each d.tasks as t (t.id)}
         <tr>

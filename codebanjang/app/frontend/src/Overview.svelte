@@ -186,7 +186,7 @@
             <div class="text">{short(r.text, 70)}</div>
             <div class="meta">
               <span class="who2" class:me={r.who === ov.me && r.local}>{r.who || '알 수 없음'}</span>
-              · {col.key === 'running' ? ago(r.when) + ' 시작' : when(r.when)}{r.local ? ` · $${r.costUsd.toFixed(2)}` : ''}
+              · {col.key === 'running' ? ago(r.when) + ' 시작' : when(r.when)}{r.local ? ` · 환산 $${r.costUsd.toFixed(2)}` : ''}
             </div>
             {#if r.deployedBy && r.deployedBy !== r.who}<div class="meta">반영: {r.deployedBy}</div>{/if}
             {#if col.key === 'stopped' && r.reason}<div class="why">{short(r.reason, 60)}</div>{/if}

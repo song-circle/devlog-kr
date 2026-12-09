@@ -153,7 +153,7 @@
         <input id="kf" bind:value={focus} placeholder="예: 주문·결제 흐름과 관리자 화면" />
       </div>
       <div>
-        <label for="kb">예산($)</label>
+        <label for="kb">사용 한도(API 환산 $)</label>
         <input id="kb" type="number" min="0.1" step="0.5" bind:value={budget} class="num" />
       </div>
       <button disabled={busy || !who} onclick={learn}>{view?.exists ? '다시 파악' : '파악 시작'}</button>

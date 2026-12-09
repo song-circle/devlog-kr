@@ -108,7 +108,6 @@
         <button class="link" onclick={() => (showSQL = !showSQL)}>{showSQL ? '자세히 닫기' : '자세히 (개발자용 조회문)'}</button>
         {#if showSQL}<pre>{data.sql}{data.error ? '\n\n오류: ' + data.error : ''}</pre>{/if}
       {/if}
-      <p class="muted small">쓴 비용 ${data.costUsd.toFixed(3)}</p>
     </div>
   {/if}
 </div>

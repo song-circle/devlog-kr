@@ -164,7 +164,6 @@
         {#if showDiff}<pre>{#each d.diff.split('\n') as l}<span class={diffClass(l)}>{l}{'\n'}</span>{/each}</pre>{/if}
       {/if}
     {/if}
-    <p class="cost">쓴 비용 ${r.costUsd.toFixed(3)}</p>
   </div>
 {/if}
 {#if error}<p class="err">{error}</p>{/if}
@@ -196,6 +195,5 @@
   .da { color: var(--green); }
   .dd { color: var(--red); }
   .dh { color: var(--blue); }
-  .cost { color: var(--muted); font-size: 12px; margin-top: 24px; }
   .err { color: var(--red); }
 </style>

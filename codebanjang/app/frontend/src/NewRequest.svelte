@@ -163,7 +163,7 @@
     </div>
   {/if}
   <div>
-    <label for="budget">예산 (요청 전체, USD)</label>
+    <label for="budget">사용 한도 (요청 전체, API 환산 USD — 넘으면 멈춤)</label>
     <input id="budget" type="number" min="0.1" step="0.5" bind:value={budget} />
   </div>
   {#if isCode}

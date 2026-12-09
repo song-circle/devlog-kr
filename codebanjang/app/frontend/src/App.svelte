@@ -190,7 +190,7 @@
         <button class="item" class:active={selected === r.id} onclick={() => (selected = r.id)}>
           <div class="row1">
             <span class="status s-{r.status}">{running.includes(r.id) ? 'RUNNING' : r.status}</span>
-            <span class="cost">{cost(r.costUsd)}</span>
+            <span class="cost" title="사용량(API 요금으로 환산한 값, 구독에서는 청구되지 않음)">{cost(r.costUsd)}</span>
           </div>
           <div class="text">{short(r.text)}</div>
           <div class="when">{modeName[r.mode] ?? ''}{r.project ? ' · ' + r.project : ''}</div>
