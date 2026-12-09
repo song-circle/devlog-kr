@@ -330,6 +330,26 @@ export namespace main {
 	        this.capped = source["capped"];
 	    }
 	}
+	export class LogInput {
+	    addr: string;
+	    user: string;
+	    key: string;
+	    password: string;
+	    path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LogInput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.addr = source["addr"];
+	        this.user = source["user"];
+	        this.key = source["key"];
+	        this.password = source["password"];
+	        this.path = source["path"];
+	    }
+	}
 	export class Overview {
 	    projectId: number;
 	    remote: boolean;

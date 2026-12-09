@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { HasProjectDB, LastProjectID, Projects, QueryData, StartEasy } from '../wailsjs/go/main/App'
+  import { HasProjectDB, HasProjectLog, LastProjectID, ProjectLogErrors, Projects, QueryData, StartEasy } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
 
   let { onstarted }: { onstarted: (id: string) => void } = $props()
@@ -17,8 +17,30 @@
   $effect(() => {
     const id = projectId
     data = null
+    logText = null
     if (id) HasProjectDB(id).then((v) => (hasDB = v))
+    if (id) HasProjectLog(id).then((v) => (hasLog = v))
   })
+
+  // Production error log: shown first (personal data hidden), sent to the AI only on request.
+  let hasLog = $state(false)
+  let logText = $state<string | null>(null)
+  async function readLog() {
+    error = ''
+    busy = true
+    logText = null
+    try {
+      logText = await ProjectLogErrors(projectId)
+    } catch (e) {
+      error = String(e)
+    } finally {
+      busy = false
+    }
+  }
+  function askWithLog() {
+    const q = request.trim() || '최근 운영 오류가 왜 났는지 코드에서 찾아 쉬운 말로 설명해 줘'
+    start('ask', q + '\n\n운영 서버 오류 로그(개인정보는 가림):\n' + logText)
+  }
 
   async function lookup() {
     error = ''
@@ -44,11 +66,11 @@
     }
   })
 
-  async function start(kind: 'ask' | 'fix') {
+  async function start(kind: 'ask' | 'fix', text = request) {
     error = ''
     busy = true
     try {
-      const id = await StartEasy({ projectId, request, kind } as any)
+      const id = await StartEasy({ projectId, request: text, kind } as any)
       request = ''
       onstarted(id)
     } catch (e) {
@@ -85,9 +107,23 @@
         </button>
       {/if}
     </div>
+    {#if hasLog}
+      <button class="logbtn" disabled={busy || !projectId} onclick={readLog}>{busy && logText === null ? '읽는 중…' : '운영 오류 로그 보기'}</button>
+    {/if}
     <p class="muted small">고친 내용은 바로 반영되지 않습니다. 끝나면 무엇이 바뀌었는지 설명을 보고 '개발 서버에 반영'을 눌러야 반영됩니다.</p>
   {/if}
   {#if error}<p class="err">{error}</p>{/if}
+  {#if logText !== null}
+    <div class="data">
+      {#if logText}
+        <p class="muted small">최근 오류 (이름·전화번호 등은 가림). 아래 내용만 AI에게 보냅니다. 위 칸에 상황을 적으면 함께 보냅니다.</p>
+        <pre class="log">{logText}</pre>
+        <button class="primary" disabled={busy} onclick={askWithLog}>이 로그로 원인 찾아 줘</button>
+      {:else}
+        <p class="muted">최근 로그에 오류가 없습니다.</p>
+      {/if}
+    </div>
+  {/if}
   {#if data}
     <div class="data">
       {#if data.note}<p class="note">{data.note}</p>{/if}
@@ -124,6 +160,8 @@
   .small { font-size: 12px; margin-top: 12px; }
   .err { color: var(--red); }
   .three { grid-template-columns: 1fr 1fr 1fr; }
+  .logbtn { margin-top: 12px; }
+  .log { max-height: 50vh; overflow: auto; }
   .data { margin-top: 20px; }
   .note { white-space: pre-wrap; line-height: 1.7; }
   .tbl { overflow: auto; max-height: 60vh; border: 1px solid var(--border); border-radius: 8px; }

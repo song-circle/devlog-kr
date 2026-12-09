@@ -70,6 +70,10 @@ export function HasProjectDB(arg1) {
   return window['go']['main']['App']['HasProjectDB'](arg1);
 }
 
+export function HasProjectLog(arg1) {
+  return window['go']['main']['App']['HasProjectLog'](arg1);
+}
+
 export function Knowledge(arg1) {
   return window['go']['main']['App']['Knowledge'](arg1);
 }
@@ -128,6 +132,10 @@ export function Overview(arg1, arg2) {
 
 export function ProbeModel(arg1) {
   return window['go']['main']['App']['ProbeModel'](arg1);
+}
+
+export function ProjectLogErrors(arg1) {
+  return window['go']['main']['App']['ProjectLogErrors'](arg1);
 }
 
 export function Projects() {
@@ -192,6 +200,10 @@ export function SetProjectAESKey(arg1, arg2) {
 
 export function SetProjectDB(arg1, arg2) {
   return window['go']['main']['App']['SetProjectDB'](arg1, arg2);
+}
+
+export function SetProjectLog(arg1, arg2) {
+  return window['go']['main']['App']['SetProjectLog'](arg1, arg2);
 }
 
 export function Start(arg1) {

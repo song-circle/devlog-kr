@@ -38,6 +38,8 @@ export function HasProjectAESKey(arg1:number):Promise<boolean>;
 
 export function HasProjectDB(arg1:number):Promise<boolean>;
 
+export function HasProjectLog(arg1:number):Promise<boolean>;
+
 export function Knowledge(arg1:number):Promise<main.KnowledgeView>;
 
 export function LastProjectID():Promise<number>;
@@ -67,6 +69,8 @@ export function OpenWorkspace(arg1:number):Promise<void>;
 export function Overview(arg1:number,arg2:boolean):Promise<main.Overview>;
 
 export function ProbeModel(arg1:string):Promise<ollama.ProbeResult>;
+
+export function ProjectLogErrors(arg1:number):Promise<string>;
 
 export function Projects():Promise<Array<store.Project>>;
 
@@ -99,6 +103,8 @@ export function SetEasyPassword(arg1:string,arg2:string):Promise<void>;
 export function SetProjectAESKey(arg1:number,arg2:string):Promise<void>;
 
 export function SetProjectDB(arg1:number,arg2:string):Promise<void>;
+
+export function SetProjectLog(arg1:number,arg2:main.LogInput):Promise<void>;
 
 export function Start(arg1:main.StartInput):Promise<string>;
 

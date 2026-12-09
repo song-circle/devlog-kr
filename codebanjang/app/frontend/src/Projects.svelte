@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AddFolder, DefaultSecrets, HasProjectAESKey, HasProjectDB, Projects, Release, RemoveFolder, SaveProject, SetProjectAESKey, SetProjectDB } from '../wailsjs/go/main/App'
+  import { AddFolder, DefaultSecrets, HasProjectAESKey, HasProjectDB, HasProjectLog, Projects, Release, RemoveFolder, SaveProject, SetProjectAESKey, SetProjectDB, SetProjectLog } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
   import Knowledge from './Knowledge.svelte'
 
@@ -64,7 +64,28 @@
     aesKey = ''
     if (id) HasProjectDB(id).then((v) => (dbSet = v))
     if (id) HasProjectAESKey(id).then((v) => (aesSet = v))
+    if (id) HasProjectLog(id).then((v) => (logSet = v))
+    lg = { addr: '', user: '', key: '', password: '', path: '' }
+    logMsg = ''
   })
+  // Production error log over SSH, write-only like the DB address.
+  let logSet = $state(false)
+  let lg = $state({ addr: '', user: '', key: '', password: '', path: '' })
+  let logMsg = $state('')
+  async function saveLog(off = false) {
+    dbBusy = true
+    logMsg = ''
+    try {
+      await SetProjectLog(editing.id, off ? { addr: '', user: '', key: '', password: '', path: '' } : lg)
+      logSet = !off
+      lg = { addr: '', user: '', key: '', password: '', path: '' }
+      logMsg = off ? '오류 로그를 껐습니다' : '로그를 읽어 보고 저장했습니다'
+    } catch (e) {
+      logMsg = String(e)
+    } finally {
+      dbBusy = false
+    }
+  }
   // The decryption key, also write-only.
   let aesSet = $state(false)
   let aesKey = $state('')
@@ -249,6 +270,22 @@
       </div>
     {/if}
     {#if dbMsg}<span class="small muted">{dbMsg}</span>{/if}
+    <div class="prep">
+      <b>운영 오류 로그 (SSH, 읽기만)</b>
+      <span class="muted">쉬운 화면에 '운영 오류 로그 보기'가 생깁니다. 서버에서는 로그 파일 끝부분을 읽는 tail 명령만 실행하고, 오류 부분만 개인정보를 가려 보여 줍니다. 로그 읽기만 되는 계정을 권합니다. 접속 정보는 이 PC의 Windows 계정으로 암호화해 두고 다시 보여 주지 않습니다. 지금: {logSet ? '설정됨' : '없음'}</span>
+    </div>
+    <div class="row nowrap">
+      <input placeholder="서버 주소 (예: 10.0.0.5 또는 10.0.0.5:22)" bind:value={lg.addr} />
+      <input placeholder="사용자 (예: ncloud)" bind:value={lg.user} />
+    </div>
+    <input placeholder="로그 파일 경로 (예: /logs/app.log)" bind:value={lg.path} />
+    <textarea rows="3" placeholder="개인 키 내용 붙여 넣기 (-----BEGIN OPENSSH PRIVATE KEY----- …), 암호로 로그인하면 비워 둠" bind:value={lg.key}></textarea>
+    <div class="row nowrap">
+      <input type="password" autocomplete="off" placeholder="암호 (암호 로그인, 또는 키에 걸린 암호)" bind:value={lg.password} />
+      <button disabled={dbBusy || !lg.addr.trim()} onclick={() => saveLog()}>{dbBusy ? '확인 중…' : '읽어 보고 저장'}</button>
+      {#if logSet}<button disabled={dbBusy} onclick={() => saveLog(true)}>끄기</button>{/if}
+    </div>
+    {#if logMsg}<span class="small muted">{logMsg}</span>{/if}
     <label for="no">프로젝트 설명 (모든 직원에게 전달)</label>
     <textarea id="no" rows="5" bind:value={editing.notes} placeholder={'예:\n- Go 1.22, 표준 라이브러리만 사용\n- 금액은 정수 센트로 다룬다\n- 사용자 화면 문구는 한국어'}></textarea>
     <div class="actions">
