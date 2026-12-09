@@ -112,6 +112,32 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class ConfigGuess {
+	    dsn: string;
+	    viaSSH: boolean;
+	    aesKey: string;
+	    sshAddr: string;
+	    sshUser: string;
+	    sshPassword: string;
+	    sshKey: string;
+	    from: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ConfigGuess(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dsn = source["dsn"];
+	        this.viaSSH = source["viaSSH"];
+	        this.aesKey = source["aesKey"];
+	        this.sshAddr = source["sshAddr"];
+	        this.sshUser = source["sshUser"];
+	        this.sshPassword = source["sshPassword"];
+	        this.sshKey = source["sshKey"];
+	        this.from = source["from"];
+	    }
+	}
 	export class DataAnswer {
 	    note: string;
 	    sql: string;

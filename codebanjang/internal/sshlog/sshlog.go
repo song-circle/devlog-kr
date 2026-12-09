@@ -33,6 +33,31 @@ const Lines = 3000
 // Tail runs `tail -n Lines -- path` and returns the output and the server's
 // host key (authorized_keys form). With t.HostKey set, any other key fails.
 func Tail(ctx context.Context, t Target) (string, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	client, seen, err := Connect(ctx, t)
+	if err != nil {
+		return "", seen, err
+	}
+	defer client.Close()
+	go func() { <-ctx.Done(); client.Close() }()
+	s, err := client.NewSession()
+	if err != nil {
+		return "", seen, err
+	}
+	defer s.Close()
+	var out, errOut bytes.Buffer
+	s.Stdout, s.Stderr = &out, &errOut
+	if err := s.Run(fmt.Sprintf("tail -n %d -- %s", Lines, quote(t.Path))); err != nil {
+		return "", seen, fmt.Errorf("로그를 읽지 못했습니다(경로나 읽기 권한 확인): %s", strings.TrimSpace(errOut.String()))
+	}
+	return out.String(), seen, nil
+}
+
+// Connect logs in and returns the client (for a command or as a tunnel
+// with client.DialContext) and the server's host key. With t.HostKey set,
+// any other key fails. ctx bounds only the login.
+func Connect(ctx context.Context, t Target) (*ssh.Client, string, error) {
 	var auth []ssh.AuthMethod
 	if strings.TrimSpace(t.Key) != "" {
 		signer, err := ssh.ParsePrivateKey([]byte(t.Key))
@@ -41,13 +66,13 @@ func Tail(ctx context.Context, t Target) (string, string, error) {
 			signer, err = ssh.ParsePrivateKeyWithPassphrase([]byte(t.Key), []byte(t.Password))
 		}
 		if err != nil {
-			return "", "", fmt.Errorf("개인 키를 읽지 못했습니다: %w", err)
+			return nil, "", fmt.Errorf("개인 키를 읽지 못했습니다: %w", err)
 		}
 		auth = append(auth, ssh.PublicKeys(signer))
 	} else if t.Password != "" {
 		auth = append(auth, ssh.Password(t.Password))
 	} else {
-		return "", "", errors.New("개인 키나 암호가 필요합니다")
+		return nil, "", errors.New("개인 키나 암호가 필요합니다")
 	}
 	var seen string
 	cfg := &ssh.ClientConfig{
@@ -64,30 +89,20 @@ func Tail(ctx context.Context, t Target) (string, string, error) {
 	if !strings.Contains(addr, ":") {
 		addr += ":22"
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
 	conn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return "", "", fmt.Errorf("서버에 연결하지 못했습니다: %w", err)
+		return nil, "", fmt.Errorf("서버에 연결하지 못했습니다: %w", err)
 	}
-	go func() { <-ctx.Done(); conn.Close() }()
+	if d, ok := ctx.Deadline(); ok {
+		conn.SetDeadline(d)
+	}
 	c, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
 	if err != nil {
-		return "", seen, fmt.Errorf("SSH 로그인 실패: %w", err)
+		conn.Close()
+		return nil, seen, fmt.Errorf("SSH 로그인 실패: %w", err)
 	}
-	client := ssh.NewClient(c, chans, reqs)
-	defer client.Close()
-	s, err := client.NewSession()
-	if err != nil {
-		return "", seen, err
-	}
-	defer s.Close()
-	var out, errOut bytes.Buffer
-	s.Stdout, s.Stderr = &out, &errOut
-	if err := s.Run(fmt.Sprintf("tail -n %d -- %s", Lines, quote(t.Path))); err != nil {
-		return "", seen, fmt.Errorf("로그를 읽지 못했습니다(경로나 읽기 권한 확인): %s", strings.TrimSpace(errOut.String()))
-	}
-	return out.String(), seen, nil
+	conn.SetDeadline(time.Time{}) // the login deadline must not cut a tunnel
+	return ssh.NewClient(c, chans, reqs), seen, nil
 }
 
 // quote makes a POSIX shell single-quoted word.

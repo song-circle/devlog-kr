@@ -62,6 +62,10 @@ export function ForgetWorkspace(arg1) {
   return window['go']['main']['App']['ForgetWorkspace'](arg1);
 }
 
+export function GuessProjectConfig(arg1) {
+  return window['go']['main']['App']['GuessProjectConfig'](arg1);
+}
+
 export function HasProjectAESKey(arg1) {
   return window['go']['main']['App']['HasProjectAESKey'](arg1);
 }
@@ -72,6 +76,10 @@ export function HasProjectDB(arg1) {
 
 export function HasProjectLog(arg1) {
   return window['go']['main']['App']['HasProjectLog'](arg1);
+}
+
+export function HasProjectSSH(arg1) {
+  return window['go']['main']['App']['HasProjectSSH'](arg1);
 }
 
 export function Knowledge(arg1) {
@@ -132,6 +140,10 @@ export function Overview(arg1, arg2) {
 
 export function ProbeModel(arg1) {
   return window['go']['main']['App']['ProbeModel'](arg1);
+}
+
+export function ProjectDBViaSSH(arg1) {
+  return window['go']['main']['App']['ProjectDBViaSSH'](arg1);
 }
 
 export function ProjectLogErrors(arg1) {
@@ -198,8 +210,8 @@ export function SetProjectAESKey(arg1, arg2) {
   return window['go']['main']['App']['SetProjectAESKey'](arg1, arg2);
 }
 
-export function SetProjectDB(arg1, arg2) {
-  return window['go']['main']['App']['SetProjectDB'](arg1, arg2);
+export function SetProjectDB(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetProjectDB'](arg1, arg2, arg3);
 }
 
 export function SetProjectLog(arg1, arg2) {

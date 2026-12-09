@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"github.com/song-circle/devlog-kr/codebanjang/internal/engine"
 	"github.com/song-circle/devlog-kr/codebanjang/internal/engine/claudecode"
 	"github.com/song-circle/devlog-kr/codebanjang/internal/orchestrator"
+	"github.com/song-circle/devlog-kr/codebanjang/internal/sshlog"
 )
 
 // Data lookups ("데이터 보기") let people who do not write SQL read a
@@ -36,7 +38,9 @@ func (a *App) HasProjectDB(projectID int64) bool {
 
 // SetProjectDB stores a project's DB address after checking that it
 // connects and that the account can only read. "" turns lookups off.
-func (a *App) SetProjectDB(projectID int64, dsn string) error {
+// viaSSH connects through the project's SSH server (its own tunnel), so no
+// tunnel has to be running on the PC.
+func (a *App) SetProjectDB(projectID int64, dsn string, viaSSH bool) error {
 	if err := a.canSetDB(projectID); err != nil {
 		return err
 	}
@@ -44,11 +48,11 @@ func (a *App) SetProjectDB(projectID int64, dsn string) error {
 	if dsn == "" {
 		return a.st.SetSetting(dbKey(projectID), "")
 	}
-	db, err := dbquery.Open(dsn)
+	db, done, err := a.openDB(projectID, dsn, viaSSH)
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer done()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
@@ -57,7 +61,50 @@ func (a *App) SetProjectDB(projectID int64, dsn string) error {
 	if err := dbquery.ReadOnlyAccount(ctx, db); err != nil {
 		return err
 	}
+	via := ""
+	if viaSSH {
+		via = "1"
+	}
+	if err := a.st.SetSetting(dbViaName(projectID), via); err != nil {
+		return err
+	}
 	return a.seal(dbKey(projectID), dsn)
+}
+
+func dbViaName(projectID int64) string { return fmt.Sprintf("db_via_ssh:%d", projectID) }
+
+// ProjectDBViaSSH tells whether the DB is reached through the SSH server.
+func (a *App) ProjectDBViaSSH(projectID int64) bool {
+	v, _ := a.st.Setting(dbViaName(projectID))
+	return v == "1"
+}
+
+// openDB opens the project's DB, through its SSH server when viaSSH; done
+// closes both.
+func (a *App) openDB(projectID int64, dsn string, viaSSH bool) (*sql.DB, func(), error) {
+	if !viaSSH {
+		db, err := dbquery.Open(dsn)
+		if err != nil {
+			return nil, nil, err
+		}
+		return db, func() { db.Close() }, nil
+	}
+	t, err := a.sshTarget(projectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	client, _, err := sshlog.Connect(ctx, t)
+	if err != nil {
+		return nil, nil, err
+	}
+	db, err := dbquery.OpenVia(dsn, client.DialContext)
+	if err != nil {
+		client.Close()
+		return nil, nil, err
+	}
+	return db, func() { db.Close(); client.Close() }, nil
 }
 
 func (a *App) canSetDB(projectID int64) error {
@@ -187,11 +234,11 @@ func (a *App) QueryData(projectID int64, question string) (*DataAnswer, error) {
 	if err != nil {
 		return nil, err
 	}
-	db, err := dbquery.Open(dsn)
+	db, done, err := a.openDB(projectID, dsn, a.ProjectDBViaSSH(projectID))
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
+	defer done()
 	ctx := context.Background()
 	schema, err := dbquery.Schema(ctx, db, 60000)
 	if err != nil {

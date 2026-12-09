@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"regexp"
 	"strings"
 	"time"
@@ -25,7 +26,10 @@ const QueryTimeout = 30 * time.Second
 
 // Open connects with a go-sql-driver DSN (user:pass@tcp(host:3306)/db),
 // with multi statements and LOAD DATA LOCAL forced off.
-func Open(dsn string) (*sql.DB, error) {
+func Open(dsn string) (*sql.DB, error) { return OpenVia(dsn, nil) }
+
+// OpenVia is Open with connections made by dial (an SSH tunnel) when set.
+func OpenVia(dsn string, dial func(ctx context.Context, network, addr string) (net.Conn, error)) (*sql.DB, error) {
 	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("DB 주소 형식이 틀렸습니다 (예: user:암호@tcp(host:3306)/db이름): %w", err)
@@ -36,6 +40,9 @@ func Open(dsn string) (*sql.DB, error) {
 	cfg.MultiStatements = false
 	cfg.AllowAllFiles = false
 	cfg.Timeout = 10 * time.Second
+	if dial != nil {
+		cfg.DialFunc = dial
+	}
 	cfg.ReadTimeout = QueryTimeout + 10*time.Second
 	c, err := mysql.NewConnector(cfg)
 	if err != nil {

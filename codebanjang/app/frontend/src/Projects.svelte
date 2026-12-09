@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AddFolder, DefaultSecrets, HasProjectAESKey, HasProjectDB, HasProjectLog, Projects, Release, RemoveFolder, SaveProject, SetProjectAESKey, SetProjectDB, SetProjectLog } from '../wailsjs/go/main/App'
+  import { AddFolder, DefaultSecrets, GuessProjectConfig, HasProjectAESKey, HasProjectDB, HasProjectSSH, ProjectDBViaSSH, Projects, Release, RemoveFolder, SaveProject, SetProjectAESKey, SetProjectDB, SetProjectLog } from '../wailsjs/go/main/App'
   import type { store } from '../wailsjs/go/models'
   import Knowledge from './Knowledge.svelte'
 
@@ -64,7 +64,10 @@
     aesKey = ''
     if (id) HasProjectDB(id).then((v) => (dbSet = v))
     if (id) HasProjectAESKey(id).then((v) => (aesSet = v))
-    if (id) HasProjectLog(id).then((v) => (logSet = v))
+    if (id) HasProjectSSH(id).then((v) => (logSet = v))
+    if (id) ProjectDBViaSSH(id).then((v) => (viaSSH = v))
+    dsnShow = false
+    fillMsg = ''
     lg = { addr: '', user: '', key: '', password: '', path: '' }
     logMsg = ''
   })
@@ -79,7 +82,7 @@
       await SetProjectLog(editing.id, off ? { addr: '', user: '', key: '', password: '', path: '' } : lg)
       logSet = !off
       lg = { addr: '', user: '', key: '', password: '', path: '' }
-      logMsg = off ? '오류 로그를 껐습니다' : '로그를 읽어 보고 저장했습니다'
+      logMsg = off ? 'SSH 설정을 지웠습니다' : '접속을 확인하고 저장했습니다'
     } catch (e) {
       logMsg = String(e)
     } finally {
@@ -103,11 +106,27 @@
       dbBusy = false
     }
   }
+  let viaSSH = $state(false)
+  let dsnShow = $state(false)
+  // Fill the form from the project's config files; the developer checks and saves.
+  let fillMsg = $state('')
+  async function fill() {
+    fillMsg = ''
+    try {
+      const g = await GuessProjectConfig(editing.id)
+      if (g.sshAddr) lg = { addr: g.sshAddr, user: g.sshUser, key: g.sshKey, password: g.sshPassword, path: lg.path }
+      if (g.dsn) { dsn = g.dsn; dsnShow = true; viaSSH = g.viaSSH }
+      if (g.aesKey) aesKey = g.aesKey
+      fillMsg = g.from?.length ? '찾은 값 (확인하고 각 칸의 저장을 누르세요. DB 계정은 읽기 전용 계정으로 바꾸세요):\n' + g.from.join('\n') : '설정 파일에서 찾은 값이 없습니다'
+    } catch (e) {
+      fillMsg = String(e)
+    }
+  }
   async function saveDB(value: string) {
     dbBusy = true
     dbMsg = ''
     try {
-      await SetProjectDB(editing.id, value)
+      await SetProjectDB(editing.id, value, viaSSH)
       dbSet = value !== ''
       dsn = ''
       dbMsg = value ? '연결을 확인하고 저장했습니다' : '데이터 보기를 껐습니다'
@@ -251,16 +270,38 @@
     </div>
     <label for="sx">이 프로젝트에서 더 막을 파일 (한 줄에 하나, 파일 이름 또는 프로젝트 폴더 기준 경로, * 사용 가능)</label>
     <textarea id="sx" rows="2" bind:value={editing.secretText} placeholder={'config/production.json\n*.secret'}></textarea>
+    <div class="row nowrap">
+      <button disabled={dbBusy} onclick={fill}>설정 파일에서 채우기</button>
+      <span class="small muted">application*.yml, *.properties, .env에서 SSH·DB 주소·암호화 키를 찾아 아래 칸을 채웁니다(저장은 하지 않음)</span>
+    </div>
+    {#if fillMsg}<pre class="small muted fill">{fillMsg}</pre>{/if}
+    <div class="prep">
+      <b>운영 서버 SSH (오류 로그 읽기, DB 터널)</b>
+      <span class="muted">로그 경로를 적으면 쉬운 화면에 '운영 오류 로그 보기'가 생기고, 아래 DB를 '이 서버를 거쳐 접속'으로 하면 PC에 터널을 따로 켜지 않아도 됩니다. 서버에서는 로그 파일 끝부분을 읽는 tail 명령만 실행하고, 오류 부분만 개인정보를 가려 보여 줍니다. 로그 읽기만 되는 계정을 권합니다. 접속 정보는 이 PC의 Windows 계정으로 암호화해 두고 다시 보여 주지 않습니다. 지금: {logSet ? '설정됨' : '없음'}</span>
+    </div>
+    <div class="row nowrap">
+      <input placeholder="서버 주소 (예: 10.0.0.5 또는 10.0.0.5:22)" bind:value={lg.addr} />
+      <input placeholder="사용자 (예: ncloud)" bind:value={lg.user} />
+    </div>
+    <input placeholder="오류 로그 파일 경로 (선택, 예: /logs/app.log)" bind:value={lg.path} />
+    <textarea rows="3" placeholder="개인 키 내용 붙여 넣기 (-----BEGIN OPENSSH PRIVATE KEY----- …), 암호로 로그인하면 비워 둠" bind:value={lg.key}></textarea>
+    <div class="row nowrap">
+      <input type="password" autocomplete="off" placeholder="암호 (암호 로그인, 또는 키에 걸린 암호)" bind:value={lg.password} />
+      <button disabled={dbBusy || !lg.addr.trim()} onclick={() => saveLog()}>{dbBusy ? '확인 중…' : '접속 확인 후 저장'}</button>
+      {#if logSet}<button disabled={dbBusy} onclick={() => saveLog(true)}>끄기</button>{/if}
+    </div>
+    {#if logMsg}<span class="small muted">{logMsg}</span>{/if}
     <div class="prep">
       <b>데이터 보기 (MySQL/MariaDB, 읽기만)</b>
       <span class="muted">쉬운 화면에 '데이터 보기'가 생깁니다. AI에게는 테이블 구조만 보내고 자료는 보내지 않습니다. SELECT 권한만 있는 계정이어야 저장됩니다. 주소는 이 PC의 Windows 계정으로 암호화해 두고 화면에 다시 보여 주지 않습니다. 지금: {dbSet ? '설정됨' : '없음'}</span>
     </div>
     <label for="db">DB 주소 (예: readonly:암호@tcp(10.0.0.5:3306)/shop)</label>
     <div class="row nowrap">
-      <input id="db" type="password" autocomplete="off" bind:value={dsn} placeholder={dbSet ? '바꿀 때만 입력' : ''} />
+      <input id="db" type={dsnShow ? 'text' : 'password'} autocomplete="off" bind:value={dsn} placeholder={dbSet ? '바꿀 때만 입력' : ''} />
       <button disabled={dbBusy || !dsn.trim()} onclick={() => saveDB(dsn)}>{dbBusy ? '확인 중…' : '연결 확인 후 저장'}</button>
       {#if dbSet}<button disabled={dbBusy} onclick={() => saveDB('')}>끄기</button>{/if}
     </div>
+    <label class="chk"><input type="checkbox" bind:checked={viaSSH} /> 위 운영 서버 SSH를 거쳐 접속 (DB 주소에는 서버 안에서 보이는 DB 주소를 적음)</label>
     {#if dbSet}
       <label for="aes">암호화된 열을 풀어 볼 키 (프로젝트 SQL의 AES_DECRYPT(UNHEX(열), 키)에 쓰는 글자 키, 선택) — 지금: {aesSet ? '설정됨' : '없음'}</label>
       <div class="row nowrap">
@@ -270,22 +311,6 @@
       </div>
     {/if}
     {#if dbMsg}<span class="small muted">{dbMsg}</span>{/if}
-    <div class="prep">
-      <b>운영 오류 로그 (SSH, 읽기만)</b>
-      <span class="muted">쉬운 화면에 '운영 오류 로그 보기'가 생깁니다. 서버에서는 로그 파일 끝부분을 읽는 tail 명령만 실행하고, 오류 부분만 개인정보를 가려 보여 줍니다. 로그 읽기만 되는 계정을 권합니다. 접속 정보는 이 PC의 Windows 계정으로 암호화해 두고 다시 보여 주지 않습니다. 지금: {logSet ? '설정됨' : '없음'}</span>
-    </div>
-    <div class="row nowrap">
-      <input placeholder="서버 주소 (예: 10.0.0.5 또는 10.0.0.5:22)" bind:value={lg.addr} />
-      <input placeholder="사용자 (예: ncloud)" bind:value={lg.user} />
-    </div>
-    <input placeholder="로그 파일 경로 (예: /logs/app.log)" bind:value={lg.path} />
-    <textarea rows="3" placeholder="개인 키 내용 붙여 넣기 (-----BEGIN OPENSSH PRIVATE KEY----- …), 암호로 로그인하면 비워 둠" bind:value={lg.key}></textarea>
-    <div class="row nowrap">
-      <input type="password" autocomplete="off" placeholder="암호 (암호 로그인, 또는 키에 걸린 암호)" bind:value={lg.password} />
-      <button disabled={dbBusy || !lg.addr.trim()} onclick={() => saveLog()}>{dbBusy ? '확인 중…' : '읽어 보고 저장'}</button>
-      {#if logSet}<button disabled={dbBusy} onclick={() => saveLog(true)}>끄기</button>{/if}
-    </div>
-    {#if logMsg}<span class="small muted">{logMsg}</span>{/if}
     <label for="no">프로젝트 설명 (모든 직원에게 전달)</label>
     <textarea id="no" rows="5" bind:value={editing.notes} placeholder={'예:\n- Go 1.22, 표준 라이브러리만 사용\n- 금액은 정수 센트로 다룬다\n- 사용자 화면 문구는 한국어'}></textarea>
     <div class="actions">
@@ -344,4 +369,5 @@
   .actions { margin-top: 14px; display: flex; gap: 8px; }
   .err { color: var(--red); }
   .ok { color: var(--green); font-size: 13px; margin: 8px 0 0; word-break: break-all; }
+  .fill { white-space: pre-wrap; margin: 4px 0 0; }
 </style>

@@ -34,11 +34,15 @@ export function FollowUp(arg1:main.FollowUpInput):Promise<void>;
 
 export function ForgetWorkspace(arg1:number):Promise<void>;
 
+export function GuessProjectConfig(arg1:number):Promise<main.ConfigGuess>;
+
 export function HasProjectAESKey(arg1:number):Promise<boolean>;
 
 export function HasProjectDB(arg1:number):Promise<boolean>;
 
 export function HasProjectLog(arg1:number):Promise<boolean>;
+
+export function HasProjectSSH(arg1:number):Promise<boolean>;
 
 export function Knowledge(arg1:number):Promise<main.KnowledgeView>;
 
@@ -69,6 +73,8 @@ export function OpenWorkspace(arg1:number):Promise<void>;
 export function Overview(arg1:number,arg2:boolean):Promise<main.Overview>;
 
 export function ProbeModel(arg1:string):Promise<ollama.ProbeResult>;
+
+export function ProjectDBViaSSH(arg1:number):Promise<boolean>;
 
 export function ProjectLogErrors(arg1:number):Promise<string>;
 
@@ -102,7 +108,7 @@ export function SetEasyPassword(arg1:string,arg2:string):Promise<void>;
 
 export function SetProjectAESKey(arg1:number,arg2:string):Promise<void>;
 
-export function SetProjectDB(arg1:number,arg2:string):Promise<void>;
+export function SetProjectDB(arg1:number,arg2:string,arg3:boolean):Promise<void>;
 
 export function SetProjectLog(arg1:number,arg2:main.LogInput):Promise<void>;
 
