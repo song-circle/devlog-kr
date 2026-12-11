@@ -112,6 +112,10 @@ func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + 
 var entryStart = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}`)
 var errorEntry = regexp.MustCompile(`^\S+ \S+ \[[^\]]*\] ERROR `)
 
+// ansi is a terminal color code: %highlight in a file appender writes them
+// into the log ("\x1b[1;31mERROR\x1b[0;39m").
+var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
 // Errors keeps the last max ERROR entries (each with its stack lines, cut
 // to maxLines) in file order.
 func Errors(log string, max, maxLines int) []string {
@@ -126,7 +130,7 @@ func Errors(log string, max, maxLines int) []string {
 		}
 		cur = nil
 	}
-	for _, ln := range strings.Split(strings.ReplaceAll(log, "\r\n", "\n"), "\n") {
+	for _, ln := range strings.Split(strings.ReplaceAll(ansi.ReplaceAllString(log, ""), "\r\n", "\n"), "\n") {
 		if entryStart.MatchString(ln) {
 			flush()
 			if errorEntry.MatchString(ln) {

@@ -25,6 +25,17 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+// %highlight in logback's file appender leaves color codes around the level.
+func TestErrorsColored(t *testing.T) {
+	log := "2026-09-28 08:55:00.933 [main] \x1b[1;31mERROR\x1b[0;39m o.s.boot.SpringApplication - Application run failed\r\n" +
+		"java.lang.IllegalStateException: x\r\n" +
+		"2026-09-28 08:55:01.000 [main] \x1b[34mINFO \x1b[0;39m c.h.Foo - ok\r\n"
+	got := Errors(log, 10, 40)
+	if len(got) != 1 || strings.Contains(got[0], "\x1b") || !strings.Contains(got[0], "IllegalStateException") {
+		t.Fatalf("Errors = %q", got)
+	}
+}
+
 func TestMask(t *testing.T) {
 	in := "tel=010-1234-5678 900101-1234567 a.b@c.co.kr Bearer eyJhbGc.eyJzdWI.sig password=hunter2 name: 홍길동 val 3A9F00112233445566778899AABBCCDD at com.healingsam.A.b(A.java:10)"
 	out := Mask(in)
