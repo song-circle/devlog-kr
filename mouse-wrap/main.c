@@ -51,7 +51,7 @@ static LRESULT CALLBACK mouse_hook(int code, WPARAM wp, LPARAM lp)
             EnumDisplayMonitors(NULL, NULL, add_monitor, (LPARAM)&m);
             int side = wrap_target(m.r, m.n, e->pt, &to);
             if (side && !busy() && push_ready(&g_push, side, e->time, g_hold) && SetCursorPos(to.x, to.y))
-                return 1; // 원래 이동을 버리지 않으면 커서가 다시 끝으로 돌아간다
+                return 1; // 원래 이동을 버리지 않으면 커서가 두 모니터 경계의 엉뚱한 곳으로 간다
         }
     }
     return CallNextHookEx(NULL, code, wp, lp);
